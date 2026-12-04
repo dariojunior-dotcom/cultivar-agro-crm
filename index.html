@@ -740,7 +740,13 @@ function drawMap(){const el=document.getElementById('map');if(!el)return;const p
 function download(name,content,type){let a=document.createElement('a'),url=URL.createObjectURL(new Blob([content],{type}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}function csv(k){let data=db[k].filter(visible);if(!data.length)return alert('Sem registros');let cols=Object.keys(data[0]);let lines=[cols,...data.map(x=>cols.map(c=>x[c]))].map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');download(k+'.csv','\ufeff'+lines,'text/csv;charset=utf-8')}function backup(){download('crm-agricola-backup.json',JSON.stringify(user==='gestor'?db:{clients:clients(),visits:visits(),deals:deals()},null,2),'application/json')}function reset(){if(confirm('Apagar alterações locais e restaurar dados de exemplo?')){db=structuredClone(seed);save();render()}}</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script src="./offline.js"></script><script>
 const SUPABASE_URL='https://krubsktayertjvwjnvse.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_8h1dbVF7mztXkb2Ru6GwdA_CIhN2e9T';
+const authLinkParams=new URLSearchParams(location.hash.slice(1));
+const authQueryParams=new URLSearchParams(location.search);
+const authLinkType=authLinkParams.get('type')||authQueryParams.get('type');
+const authLinkError=authLinkParams.get('error')||authQueryParams.get('error');
+let passwordSetup= ['invite','recovery'].includes(authLinkType)||authQueryParams.get('definir_senha')==='1';
 const sb=window.supabase?.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+sb?.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY')passwordSetup=true;});
 
 /* HOMOLOGAÇÃO: somente a aba Produtores usa dados reais do Supabase. */
 let clientesReais=[], clientesErro='', clientesCarregando=false, perfilAtual=null;
@@ -921,7 +927,22 @@ async function showAuthenticated(account,offline=false){
  document.getElementById('identity').textContent=account.email+' • '+(user==='gestor'?'Gestor':'Vendedor')+' • V10 • '+(offline?'Offline':offlineAccount()?'Offline autorizado até '+new Date(offlineAccount().expires).toLocaleString('pt-BR'):'Offline não autorizado');
 }
 const offlineButton=document.createElement('button');offlineButton.type='button';offlineButton.textContent='Continuar offline neste aparelho';offlineButton.style.cssText='width:100%;margin-top:8px';offlineButton.onclick=async()=>{try{await resumeOffline()}catch(e){authMessage.textContent=e.message}};document.getElementById('loginButton').after(offlineButton);const offlineStatus=document.createElement('p');offlineStatus.id='offlineStatus';offlineStatus.className='muted';offlineButton.after(offlineStatus);atualizarStatusOffline();
-(async()=>{try{if(!navigator.onLine||!sb){await resumeOffline();return}const {data,error}=await sb.auth.getUser();if(error){if(offlineNetworkError(error))await resumeOffline();else if(error.status===401||error.status===403){authMessage.textContent='Sessão online encerrada. Entre novamente com internet.';}return}if(data?.user)await showAuthenticated(data.user);else atualizarStatusOffline();}catch(e){authMessage.textContent=e.message}finally{atualizarStatusOffline()}})();
+const resetButton=document.createElement('button');
+resetButton.type='button';resetButton.className='alt';resetButton.style.cssText='width:100%;margin-top:8px';resetButton.textContent='Primeiro acesso / Esqueci minha senha';
+resetButton.onclick=async()=>{
+ const email=document.getElementById('email');if(!email.value.trim()||!email.checkValidity()){email.reportValidity();email.focus();authMessage.textContent='Informe seu e-mail cadastrado.';return;}
+ if(!navigator.onLine||!sb){authMessage.textContent='Conecte-se à internet para solicitar o link.';return;}
+ resetButton.disabled=true;
+ try{const {error}=await sb.auth.resetPasswordForEmail(email.value.trim(),{redirectTo:location.origin+'/'});if(error)throw error;authMessage.textContent='Se a conta estiver habilitada, você receberá um link para definir a senha. Confira também o spam.';}catch(e){authMessage.textContent='Não foi possível solicitar o link: '+e.message;}finally{resetButton.disabled=false;}
+};
+document.getElementById('loginButton').after(resetButton);
+function abrirDefinicaoSenha(account){
+ const form=document.getElementById('authForm');form.classList.add('hidden');
+ const panel=document.createElement('form');panel.id='passwordSetupForm';panel.innerHTML='<h2>Defina sua senha</h2><p>Crie uma senha de pelo menos 8 caracteres.</p><p><label for="newPassword">Nova senha</label><input id="newPassword" type="password" minlength="8" required autocomplete="new-password"></p><p><label for="confirmPassword">Confirme a senha</label><input id="confirmPassword" type="password" minlength="8" required autocomplete="new-password"></p><button type="submit">Salvar senha e entrar</button><p role="alert" class="error" id="setupMessage"></p>';
+ form.after(panel);
+ panel.onsubmit=async(e)=>{e.preventDefault();const p=panel.querySelector('#newPassword').value;const msg=panel.querySelector('#setupMessage');const btn=panel.querySelector('button');if(p!==panel.querySelector('#confirmPassword').value){msg.textContent='As senhas não coincidem.';return;}btn.disabled=true;try{const {data,error}=await sb.auth.updateUser({password:p});if(error)throw error;passwordSetup=false;history.replaceState(null,'',location.pathname);panel.remove();form.classList.remove('hidden');await showAuthenticated(data.user||account);}catch(err){msg.textContent=err.message;authMessage.textContent=err.message;}finally{btn.disabled=false;}};
+}
+(async()=>{try{if(authLinkError){authMessage.textContent='Link inválido ou expirado. Informe seu e-mail e solicite um novo link.';return;}if(!navigator.onLine||!sb){if(passwordSetup){authMessage.textContent='Conecte-se à internet para definir sua senha.';return;}await resumeOffline();return}const {data,error}=await sb.auth.getUser();if(error){if(offlineNetworkError(error))await resumeOffline();else if(error.status===401||error.status===403){authMessage.textContent='Sessão online encerrada. Entre novamente com internet.';}return}if(data?.user){if(passwordSetup)abrirDefinicaoSenha(data.user);else await showAuthenticated(data.user);}else if(passwordSetup){authMessage.textContent='Link inválido ou expirado. Solicite um novo link.';}else atualizarStatusOffline();}catch(e){authMessage.textContent=e.message}finally{atualizarStatusOffline()}})();
 
 if('serviceWorker' in navigator && location.protocol==='https:'){navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('Cache offline indisponível',err))}
 </script></body></html>
