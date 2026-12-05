@@ -23,7 +23,7 @@ async function verPendenciasOffline(){
  }else alert('Todos os registros pendentes foram sincronizados.');
  if(resultado.sent){if(tab==='visitas')loadVisitasSupabase();if(tab==='negocios')carregarOportunidadesReais();}
 }
-function go(t){tab=t;render();if(t==='clientes')loadClientesSupabase();if(t==='fazendas')loadFazendasSupabase();if(t==='visitas')loadVisitasSupabase();if(t==='dashboard')carregarPainelReal();if(t==='negocios')carregarOportunidadesReais();if(t==='metas')carregarComercialReal();if(t==='mapa')carregarMapaReal();if(t==='equipe')carregarEquipeGestor()}function render(){document.getElementById('identity').textContent=names[user]+' • V11 • '+(!navigator.onLine?'Offline':offlineAccount()?'Offline autorizado':'Offline não autorizado');document.getElementById('nav').innerHTML=[['dashboard','Painel'],['clientes','Produtores'],['fazendas','Fazendas'],['visitas','Visitas'],['negocios','Oportunidades'],['metas','Metas e share'],['mapa','Mapa e GPS'],...(user==='gestor'?[['equipe','Vendedores']]:[]),['dados','Dados']].map(([k,v])=>`<button class="${tab===k?'active':''}" onclick="go('${k}')">${v}</button>`).join('')+'<button type="button" onclick="verPendenciasOffline()">Sincronizar pendências</button>';try{const page=({dashboard:dashboard,clientes:clientesSupabase,fazendas:fazendasSupabase,visitas:visitasPage,negocios:negocios,metas:metas,dados:dados,mapa:mapa,equipe:paginaEquipeGestor})[tab];document.getElementById('content').innerHTML=page()}catch(e){console.error('Erro ao abrir aba',tab,e);document.getElementById('content').innerHTML='<div class="panel"><h2>Não foi possível abrir esta aba</h2><p>'+esc(e.message||String(e))+'</p><button onclick="go(\'dashboard\')">Voltar ao painel</button></div>'}if(tab==='mapa')setTimeout(drawMap,30)}let painelDados={clientes:0,fazendas:0,visitas:0,vendas:[],metas:[],oportunidades:[],carregando:false,erro:'',porVendedor:[]};
+function go(t){tab=t;render();if(t==='clientes')loadClientesSupabase();if(t==='fazendas')loadFazendasSupabase();if(t==='visitas')loadVisitasSupabase();if(t==='dashboard')carregarPainelReal();if(t==='negocios')carregarOportunidadesReais();if(t==='metas')carregarComercialReal();if(t==='mapa')carregarMapaReal();if(t==='equipe')carregarEquipeGestor()}function render(){document.getElementById('identity').textContent=names[user]+' • V12 • '+(!navigator.onLine?'Offline':offlineAccount()?'Offline autorizado':'Offline não autorizado');document.getElementById('nav').innerHTML=[['dashboard','Painel'],['clientes','Produtores'],['fazendas','Fazendas'],['visitas','Visitas'],['negocios','Oportunidades'],['metas','Metas e share'],['mapa','Mapa e GPS'],...(user==='gestor'?[['equipe','Vendedores']]:[]),['dados','Dados']].map(([k,v])=>`<button class="${tab===k?'active':''}" onclick="go('${k}')">${v}</button>`).join('')+'<button type="button" onclick="verPendenciasOffline()">Sincronizar pendências</button>';try{const page=({dashboard:dashboard,clientes:clientesSupabase,fazendas:fazendasSupabase,visitas:visitasPage,negocios:negocios,metas:metas,dados:dados,mapa:mapa,equipe:paginaEquipeGestor})[tab];document.getElementById('content').innerHTML=page()}catch(e){console.error('Erro ao abrir aba',tab,e);document.getElementById('content').innerHTML='<div class="panel"><h2>Não foi possível abrir esta aba</h2><p>'+esc(e.message||String(e))+'</p><button onclick="go(\'dashboard\')">Voltar ao painel</button></div>'}if(tab==='mapa')setTimeout(drawMap,30)}let painelDados={clientes:0,fazendas:0,visitas:0,vendas:[],metas:[],oportunidades:[],carregando:false,erro:'',porVendedor:[]};
 async function carregarPainelReal(){
  if(!perfilAtual)return;
  painelDados.carregando=true;painelDados.erro='';if(tab==='dashboard')render();
@@ -168,7 +168,7 @@ async function loadVisitasSupabase(){
  visitasReais=snapshot?.visitas||[];visitasFotos=snapshot?.fotos||[];
  }else{
  visitasClientes=c.data||[];visitasFazendas=f.data||[];visitasReais=v.data||[];visitasFotos=p.data||[];
- if(!c.error&&!f.error&&!v.error&&!p.error&&window.CultivarOffline)CultivarOffline.cache(perfilAtual.id,'visitas',{clientes:visitasClientes,fazendas:visitasFazendas,visitas:visitasReais,fotos:visitasFotos}).catch(console.warn);
+ if(!c.error&&!f.error&&!v.error&&!p.error&&window.CultivarOffline)await CultivarOffline.cache(perfilAtual.id,'visitas',{clientes:visitasClientes,fazendas:visitasFazendas,visitas:visitasReais,fotos:visitasFotos});
  }
  if(erro)visitasErro='Erro ao carregar: '+erro.message;
  if(tab==='visitas')render();
@@ -778,12 +778,13 @@ async function loadClientesSupabase(){
  try{
  if(!navigator.onLine)throw Error('Offline');
  const [{data,error},equipe]=await Promise.all([sb.from('clientes').select('id,vendedor_id,nome,cpf_cnpj,telefone,municipio,uf,observacoes,criado_em').order('criado_em',{ascending:false}),user==='gestor'?sb.from('profiles').select('*'):Promise.resolve({data:[]})]);
+ if(equipe.error)throw equipe.error;
  if(user==='gestor'&&!equipe.error)clientesEquipe=(equipe.data||[]).filter(p=>p.ativo!==false&&p.active!==false);
  clientesCarregando=false;
  if(error){clientesErro='Erro ao carregar: '+error.message;clientesReais=[]}else clientesReais=data||[];
 
  if(clientesErro)throw Error(clientesErro);
- if(window.CultivarOffline)await CultivarOffline.cache(uid,'clientes',{clientesReais,clientesEquipe}).catch(console.warn);
+ if(window.CultivarOffline)await CultivarOffline.cache(uid,'clientes',{clientesReais,clientesEquipe});
  }catch(e){const snap=await window.CultivarOffline?.cached(uid,'clientes').catch(()=>null);if(perfilAtual?.id===uid){clientesReais=snap?.clientesReais||[];clientesEquipe=snap?.clientesEquipe||[];clientesErro=snap?'':'Sem dados salvos neste aparelho. Abra esta aba com internet primeiro.';}}
  clientesCarregando=false;
  if(tab==='clientes')render();
@@ -839,7 +840,7 @@ async function loadFazendasSupabase(){
  if(c.error||f.error)fazendasErro='Erro ao carregar: '+(c.error?.message||f.error?.message);
 
  if(fazendasErro)throw Error(fazendasErro);
- if(window.CultivarOffline)await CultivarOffline.cache(uid,'fazendas',{fazendasReais,fazendasClientes}).catch(console.warn);
+ if(window.CultivarOffline)await CultivarOffline.cache(uid,'fazendas',{fazendasReais,fazendasClientes});
  }catch(e){const snap=await window.CultivarOffline?.cached(uid,'fazendas').catch(()=>null);if(perfilAtual?.id===uid){fazendasReais=snap?.fazendasReais||[];fazendasClientes=snap?.fazendasClientes||[];fazendasErro=snap?'':'Sem dados salvos neste aparelho. Abra esta aba com internet primeiro.';}}
  fazendasCarregando=false;
  if(tab==='fazendas')render();
@@ -890,7 +891,7 @@ async function renovarAutorizacaoOffline(){
  await persistOfflineAuthorization(account,p);
 }
 async function resumeOffline(){let a=offlineAccount();if(!a&&window.CultivarOffline){const saved=await CultivarOffline.cached('device','authorization').catch(()=>null);if(saved?.id&&saved.expires>Date.now()){offlineMemory=saved;try{localStorage.setItem(OFFLINE_AUTH,JSON.stringify(saved))}catch{}a=saved;}}if(!a)throw Error('Autorização offline ausente ou expirada. Entre com internet neste mesmo navegador, sem clicar em Sair.');await showAuthenticated(a,true);}
-function atualizarStatusOffline(){const el=document.getElementById('offlineStatus');if(!el)return;const a=offlineAccount();el.textContent=a?'V11 • Autorização local válida até '+new Date(a.expires).toLocaleString('pt-BR'):'V11 • Nenhuma autorização offline válida neste navegador.';}
+function atualizarStatusOffline(){const el=document.getElementById('offlineStatus');if(!el)return;const a=offlineAccount();el.textContent=a?'V12 • Autorização local válida até '+new Date(a.expires).toLocaleString('pt-BR'):'V12 • Nenhuma autorização offline válida neste navegador.';}
 
 async function loginReal(event){
  event.preventDefault();
@@ -903,6 +904,17 @@ async function loginReal(event){
   await showAuthenticated(data.user);
  }catch(e){authMessage.textContent='Não foi possível entrar: '+(e.message||'verifique suas credenciais');}
  finally{btn.disabled=false}
+}
+async function prepararDadosOffline(){
+ const uid=perfilAtual?.id;
+ if(!uid||!navigator.onLine||!window.CultivarOffline)return false;
+ await CultivarOffline.cache(uid,'preparo',null);
+ await Promise.all([loadClientesSupabase(),loadFazendasSupabase(),loadVisitasSupabase()]);
+ if(perfilAtual?.id!==uid||!navigator.onLine||clientesErro||fazendasErro||visitasErro)return false;
+ const [c,f,v]=await Promise.all(['clientes','fazendas','visitas'].map(k=>CultivarOffline.cached(uid,k)));
+ if(!c||!f||!v||(user==='gestor'&&!c.clientesEquipe?.length))return false;
+ await CultivarOffline.cache(uid,'preparo',{at:Date.now()});
+ return true;
 }
 async function showAuthenticated(account,offline=false){
  if(!account){return}
@@ -928,13 +940,13 @@ async function showAuthenticated(account,offline=false){
   if(['gestor','admin','administrador'].includes(role))user='gestor';
   else if(['vendedor','seller'].includes(role))user='v1';
   else throw new Error('Perfil sem função autorizada.');
-  if(!offline&&navigator.onLine)await persistOfflineAuthorization(account,data);
+  if(!offline&&navigator.onLine){await persistOfflineAuthorization(account,data);authMessage.textContent='Preparando carteira, fazendas e visitas para uso offline...';try{const ok=await prepararDadosOffline();if(!ok)alert('Preparação offline incompleta. Entre novamente com internet antes de sair para o campo.');}catch(e){console.warn(e);alert('Não foi possível preparar todos os dados offline. Entre novamente com internet.');}}
  }catch(e){if(!offline&&/Perfil de acesso não encontrado ou inativo|Perfil sem função autorizada/.test(e.message||'')){await logout();}throw new Error('Acesso não liberado: '+(e.message||'verifique seu perfil no Supabase'))}
  document.getElementById('login').classList.add('hidden');
  document.getElementById('app').classList.remove('hidden');
  document.getElementById('identity').textContent=account.email;
  tab='dashboard';render();carregarPainelReal();if(navigator.onLine)sincronizarPendencias(true);
- document.getElementById('identity').textContent=account.email+' • '+(user==='gestor'?'Gestor':'Vendedor')+' • V11 • '+(offline?'Offline':offlineAccount()?'Offline autorizado até '+new Date(offlineAccount().expires).toLocaleString('pt-BR'):'Offline não autorizado');
+ document.getElementById('identity').textContent=account.email+' • '+(user==='gestor'?'Gestor':'Vendedor')+' • V12 • '+(offline?'Offline':offlineAccount()?'Offline autorizado até '+new Date(offlineAccount().expires).toLocaleString('pt-BR'):'Offline não autorizado');
 }
 const offlineButton=document.createElement('button');offlineButton.type='button';offlineButton.textContent='Continuar offline neste aparelho';offlineButton.style.cssText='width:100%;margin-top:8px';offlineButton.onclick=async()=>{try{await resumeOffline()}catch(e){authMessage.textContent=e.message}};document.getElementById('loginButton').after(offlineButton);const offlineStatus=document.createElement('p');offlineStatus.id='offlineStatus';offlineStatus.className='muted';offlineButton.after(offlineStatus);atualizarStatusOffline();
 const resetButton=document.createElement('button');
