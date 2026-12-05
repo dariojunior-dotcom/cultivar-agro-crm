@@ -15,9 +15,14 @@
   busy=true;let sent=0,failed=[];
   try{
    const {data:{user},error:authError}=await sb.auth.getUser();if(authError||!user||user.id!==owner)throw Error('Entre novamente para sincronizar.');
-   for(const item of await pending(owner)){
+   for(const item of (await pending(owner)).sort((a,b)=>({produtor:0,fazenda:1,visita:2,oportunidade:2,foto_pendente:3}[a.type]??4)-({produtor:0,fazenda:1,visita:2,oportunidade:2,foto_pendente:3}[b.type]??4))){
     try{
-     if(item.type==='oportunidade'){
+     if(item.type==='produtor'||item.type==='fazenda'){
+      const table=item.type==='produtor'?'clientes':'fazendas';
+      const {data:existing,error:lookupError}=await sb.from(table).select('id').eq('id',item.id).maybeSingle();
+      if(lookupError)throw lookupError;
+      if(!existing){const {error}=await sb.from(table).insert({...item.payload,id:item.id});if(error)throw error;}
+     }else if(item.type==='oportunidade'){
       // Stable client-generated UUID ensures safe retries after an uncertain network response.
       const {data:existing,error:lookupError}=await sb.from('oportunidades').select('id').eq('id',item.id).maybeSingle();
       if(lookupError)throw Error('Consulta do registro no Supabase: '+(lookupError.message||String(lookupError)));
