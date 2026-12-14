@@ -371,24 +371,42 @@ function pdfJanela(){
      pdf.setDrawColor(207,224,211);pdf.line(margin,y+8,pageW-margin,y+8);
      pdf.setTextColor(32,53,43);y+=15;
      const fotos=Array.from(elemento.querySelectorAll('.foto-pdf img'));
-     const cardW=86,cardH=83,gap=8,photoH=65;
-     for(let i=0;i<fotos.length;i++){
-      const img=fotos[i];
-      if(!img.complete||!img.naturalWidth)continue;
-      const col=i%2;
-      if(col===0&&y+cardH>274){novaPagina();y=74;}
-      const x=margin+col*(cardW+gap),top=y;
-      pdf.setDrawColor(205,215,207);pdf.roundedRect(x,top,cardW,cardH,2,2,'S');
-      const ratio=Math.min((cardW-6)/img.naturalWidth,photoH/img.naturalHeight);
-      const w=img.naturalWidth*ratio,h=img.naturalHeight*ratio;
-      const px=x+(cardW-w)/2,py=top+3+(photoH-h)/2;
-      const fmt=/^data:image\/png/i.test(img.src)?'PNG':'JPEG';
-      pdf.addImage(img.src,fmt,px,py,w,h,undefined,'FAST');
-      const legenda=img.closest('figure')?.querySelector('figcaption')?.textContent||('Foto '+(i+1));
+     const cardW=86,gap=8,photoH=65,lineH=4,bottom=274;
+     const cards=fotos.filter(img=>img.complete&&img.naturalWidth).map(img=>{
       pdf.setFont('helvetica','normal');pdf.setFontSize(8);
-      const caption=pdf.splitTextToSize(legenda,cardW-8).slice(0,2);
-      pdf.text(caption,x+4,top+photoH+7);
-      if(col===1||i===fotos.length-1)y+=cardH+gap;
+      const legenda=img.closest('figure')?.querySelector('figcaption')?.textContent||'Foto';
+      return {img,lines:pdf.splitTextToSize(legenda,cardW-8)};
+     });
+     for(let i=0;i<cards.length;i+=2){
+      const row=cards.slice(i,i+2);
+      const maxLines=Math.max(...row.map(c=>c.lines.length));
+      const fullHeight=photoH+12+maxLines*lineH;
+      if(y+Math.min(fullHeight,bottom-74)>bottom){novaPagina();y=74;}
+      let offset=0,first=true;
+      do{
+       const base=first?photoH+12:12;
+       const capacity=Math.max(1,Math.floor((bottom-y-base)/lineH));
+       const count=Math.min(capacity,maxLines-offset);
+       const height=base+count*lineH;
+       for(let col=0;col<row.length;col++){
+        const {img,lines}=row[col],x=margin+col*(cardW+gap),top=y;
+        pdf.setDrawColor(205,215,207);pdf.roundedRect(x,top,cardW,height,2,2,'S');
+        if(first){
+         const ratio=Math.min((cardW-6)/img.naturalWidth,photoH/img.naturalHeight);
+         const w=img.naturalWidth*ratio,h=img.naturalHeight*ratio;
+         const fmt=/^data:image\\/png/i.test(img.src)?'PNG':'JPEG';
+         pdf.addImage(img.src,fmt,x+(cardW-w)/2,top+3+(photoH-h)/2,w,h,undefined,'FAST');
+        }else{
+         pdf.setFont('helvetica','bold');pdf.setFontSize(8);
+         pdf.text('Foto '+(fotos.indexOf(img)+1)+' — descrição (continuação)',x+4,top+5);
+        }
+        pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.setTextColor(32,53,43);
+        const part=lines.slice(offset,offset+count);
+        if(part.length)pdf.text(part,x+4,top+(first?photoH+7:10),{lineHeightFactor:lineH/(8*25.4/72)});
+       }
+       y+=height+gap;offset+=count;first=false;
+       if(offset<maxLines){novaPagina();y=74;}
+      }while(offset<maxLines);
      }
      for(let p=1;p<=pdf.internal.getNumberOfPages();p++){pdf.setPage(p);desenharRodape();}
      blob=pdf.output('blob');
