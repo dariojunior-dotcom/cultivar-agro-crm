@@ -1,5 +1,5 @@
 /* Cultivar Agro: interface offline; nunca armazena respostas de APIs. */
-const CACHE='cultivar-shell-v15';
+const CACHE='cultivar-shell-v14-refresh1';
 const absolute=p=>new URL(p,self.registration.scope).href;
 const CORE=['index.html','offline.js'].map(absolute);
 const OPTIONAL=['manifest.webmanifest','icons/cultivar.svg','icons/cultivar-apple.png','Cultivar_logo.png'].map(absolute);
@@ -10,7 +10,7 @@ self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 async function cached(c,key){return await c.match(key,{ignoreSearch:true})||await caches.match(key,{ignoreSearch:true});}
 async function network(req,ms=12000){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),ms);try{return await fetch(req,{signal:controller.signal})}finally{clearTimeout(timer)}}
 self.addEventListener('fetch',e=>{const req=e.request;if(req.method!=='GET')return;const u=new URL(req.url);const local=u.origin===self.location.origin;
-if(local&&req.mode==='navigate'&&[absolute(''),absolute('index.html')].some(p=>new URL(p).pathname===u.pathname)){e.respondWith((async()=>{const c=await caches.open(CACHE);try{const r=await network(req);if(r.ok&&r.headers.get('content-type')?.includes('text/html')){await c.put(CORE[0],r.clone());return r}if(r.ok)return r;}catch{}return await cached(c,CORE[0])||Response.error()})());return;}
+if(local&&req.mode==='navigate'&&[absolute(''),absolute('index.html')].some(p=>new URL(p).pathname===u.pathname)){e.respondWith((async()=>{const c=await caches.open(CACHE);try{const r=await network(new Request(req,{cache:'no-store'}));if(r.ok&&r.headers.get('content-type')?.includes('text/html')){await c.put(CORE[0],r.clone());return r}if(r.ok)return r;}catch{}return await cached(c,CORE[0])||Response.error()})());return;}
 const key=[...CORE,...OPTIONAL,...LIBS].find(p=>{const a=new URL(p);return a.origin===u.origin&&a.pathname===u.pathname});if(!key)return;
 e.respondWith((async()=>{const c=await caches.open(CACHE);const hit=await cached(c,key);if(hit)return hit;try{const r=await network(req);if(r.ok||r.type==='opaque')await c.put(key,r.clone());return r}catch{return Response.error()}})());
 });
