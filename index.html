@@ -492,6 +492,51 @@ async function exportarPDFVisitasGerencial(){
  janela.document.getElementById('pdfGerar').onclick=gerar;gerar();
 }
 
+
+function podeEditarVisita(v){return !!(v&&perfilAtual&&(user==='gestor'||v.vendedor_id===perfilAtual.id));}
+async function validarEdicaoVisita(id){
+ if(!navigator.onLine)throw Error('Conecte-se à internet para editar ou excluir.');
+ const {data,error}=await sb.auth.getUser();if(error||data?.user?.id!==perfilAtual?.id)throw Error('Entre novamente.');
+ const v=visitasReais.find(x=>x.id===id);if(!podeEditarVisita(v))throw Error('Acesso não autorizado.');
+ if(window.CultivarOffline){const p=await CultivarOffline.pending(perfilAtual.id);if(p.some(x=>x.payload?.visita_id===id))throw Error('Sincronize as fotos pendentes antes de continuar.');}
+ return v;
+}
+async function editarRelatorioVisita(id){
+ try{
+ const v=await validarEdicaoVisita(id);
+ const {data:fotos,error}=await sb.from('visitas_fotos').select('id,descricao,caminho_arquivo').eq('visita_id',id);if(error)throw error;
+ const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;z-index:100001;background:#000b;display:flex;align-items:center;justify-content:center;padding:12px';
+ const form=document.createElement('form');form.style.cssText='background:white;color:#20352b;padding:20px;border-radius:12px;width:min(95vw,720px);max-height:90vh;overflow:auto';
+ const title=document.createElement('h2');title.textContent='Editar relatório';form.append(title);
+ const field=(label,value,type)=>{const l=document.createElement('label');l.textContent=label;const el=document.createElement(type==='textarea'?'textarea':'input');if(type!=='textarea')el.type=type;el.value=value||'';l.append(el);form.append(l);return el;};
+ const localDate=d=>{if(!d)return '';const t=new Date(d);return new Date(t.getTime()-t.getTimezoneOffset()*60000).toISOString().slice(0,16);};
+ const data=field('Data da visita',localDate(v.realizada_em),'datetime-local');data.required=true;
+ const assunto=field('Assunto',v.assunto,'text'),obs=field('Observações',v.observacoes,'textarea'),prox=field('Próxima visita',localDate(v.proxima_visita_em).slice(0,10),'date');
+ const urls=[];let fechado=false;
+ const fecharEditor=()=>{fechado=true;urls.forEach(u=>URL.revokeObjectURL(u));overlay.remove();};
+ const edits=fotos.map((f,i)=>{const preview=document.createElement('div');preview.style.cssText='margin:16px 0 6px;padding:8px;border:1px solid #cddbd1;border-radius:8px;text-align:center';preview.textContent='Carregando foto '+(i+1)+'...';form.append(preview);
+ sb.storage.from('fotos-visitas').download(f.caminho_arquivo).then(({data,error})=>{if(fechado)return;if(error||!data){preview.textContent='Foto '+(i+1)+' indisponível';return;}const url=URL.createObjectURL(data);urls.push(url);const img=document.createElement('img');img.alt='Foto '+(i+1);img.style.cssText='display:block;max-width:100%;max-height:240px;object-fit:contain;margin:auto';img.src=url;preview.replaceChildren(img);}).catch(()=>{if(!fechado)preview.textContent='Não foi possível carregar a foto';});
+ const desc=field('Descrição da foto '+(i+1),f.descricao,'textarea');desc.maxLength=500;const l=document.createElement('label'),del=document.createElement('input');del.type='checkbox';del.style.width='auto';l.append(del,document.createTextNode(' Remover foto '+(i+1)));form.append(l);return {f,desc,del};});
+ const save=document.createElement('button');save.type='submit';save.textContent='Salvar alterações';
+ const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancelar';cancel.onclick=fecharEditor;form.append(save,cancel);overlay.append(form);document.body.append(overlay);
+ form.onsubmit=async e=>{e.preventDefault();save.disabled=cancel.disabled=true;try{
+ await validarEdicaoVisita(id);
+ if(edits.some(x=>x.del.checked)&&!confirm('Remover definitivamente as fotos marcadas?'))return;
+ const result=await sb.from('visitas').update({realizada_em:new Date(data.value).toISOString(),assunto:assunto.value.trim()||null,observacoes:obs.value.trim()||null,proxima_visita_em:prox.value?new Date(prox.value+'T12:00:00').toISOString():null}).eq('id',id).select('id').single();if(result.error)throw result.error;
+ for(const {f,desc,del} of edits){if(del.checked){const a=await sb.from('visitas_fotos').delete().eq('id',f.id).eq('visita_id',id).select('id').single();if(a.error)throw a.error;const b=await sb.storage.from('fotos-visitas').remove([f.caminho_arquivo]);if(b.error)throw Error('Foto desvinculada, mas arquivo não removido: '+b.error.message);}else if(desc.value!== (f.descricao||'')){const a=await sb.from('visitas_fotos').update({descricao:desc.value}).eq('id',f.id).eq('visita_id',id).select('id').single();if(a.error)throw a.error;}}
+ fecharEditor();await loadVisitasSupabase();abrirRelatorioVisita(id);alert('Relatório atualizado. Para adicionar novas fotos, use Anexar foto.');
+ }catch(err){alert('Não foi possível concluir todas as alterações. Algumas podem ter sido salvas: '+err.message);fecharEditor();await loadVisitasSupabase();}finally{save.disabled=cancel.disabled=false;}};
+ }catch(e){alert(e.message||e);}
+}
+async function excluirRelatorioVisita(id){
+ try{await validarEdicaoVisita(id);if(!confirm('Excluir definitivamente esta visita e todas as suas fotos? O produtor e a fazenda serão preservados.'))return;
+ const {data:fotos,error}=await sb.from('visitas_fotos').select('caminho_arquivo').eq('visita_id',id);if(error)throw error;
+ const a=await sb.from('visitas').delete().eq('id',id).select('id').single();if(a.error)throw a.error;
+ document.getElementById('relatorioVisita')?.remove();
+ const paths=fotos.map(f=>f.caminho_arquivo).filter(Boolean);let erro=null;if(paths.length){const b=await sb.storage.from('fotos-visitas').remove(paths);erro=b.error;}
+ await loadVisitasSupabase();alert(erro?'Visita excluída, mas a limpeza de arquivos falhou: '+erro.message:'Relatório excluído.');
+ }catch(e){alert('Falha na exclusão: '+(e.message||e));}
+}
 function abrirRelatorioVisita(id){
  const v=visitasReais.find(x=>x.id===id);
  if(!v){alert('Visita não encontrada.');return;}
@@ -504,7 +549,9 @@ function abrirRelatorioVisita(id){
  for(const [nome,valor] of dados){const p=document.createElement('p');p.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';const strong=document.createElement('strong');strong.textContent=nome+': ';p.append(strong,document.createTextNode(String(valor)));painel.append(p);}
  const fechar=document.createElement('button');fechar.type='button';fechar.textContent='Fechar';fechar.onclick=()=>overlay.remove();
  const fotos=document.createElement('button');fotos.type='button';fotos.textContent='Ver fotos';fotos.onclick=()=>{overlay.remove();abrirFotosVisita(id);};
- painel.append(fechar,document.createTextNode(' '),fotos);overlay.append(painel);overlay.onclick=e=>{if(e.target===overlay)overlay.remove();};document.body.append(overlay);
+ painel.append(fechar,document.createTextNode(' '),fotos);
+ if(podeEditarVisita(v)){for(const [label,fn] of [['Editar relatório',()=>editarRelatorioVisita(id)],['Excluir relatório',()=>excluirRelatorioVisita(id)],['Anexar foto',()=>{overlay.remove();anexarFotoVisita(id);} ]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=!navigator.onLine;b.onclick=fn;if(label==='Excluir relatório')b.style.background='#a52b2b';painel.append(document.createTextNode(' '),b);}}
+ overlay.append(painel);overlay.onclick=e=>{if(e.target===overlay)overlay.remove();};document.body.append(overlay);
 }
 async function abrirFotosVisita(id){
  const fotos=visitasFotos.filter(p=>p.visita_id===id);
