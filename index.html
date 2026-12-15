@@ -857,9 +857,37 @@ function clientesSupabase(){
  <div class="panel"><h3>Carteira no Supabase</h3>
  ${clientesCarregando?'<p>Carregando...</p>':clientesErro?'<p class="error">'+esc(clientesErro)+'</p>':
  `<p class="muted">${clientesReais.length} produtor(es) encontrado(s).</p>
- <table><tr><th>Produtor</th><th>Município</th><th>UF</th><th>Telefone</th><th>Responsável</th></tr>
- ${clientesReais.map(c=>`<tr><td>${esc(c.nome)}</td><td>${esc(c.municipio)}</td><td>${esc(c.uf)}</td><td>${esc(c.telefone)}</td><td>${clientesEquipe.find(p=>p.id===c.vendedor_id)?.nome|| (c.vendedor_id===perfilAtual?.id?'Você':'Outro vendedor')}</td></tr>`).join('')}</table>`}</div>`;
+ <table><tr><th>Produtor</th><th>Município</th><th>UF</th><th>Telefone</th><th>Responsável</th><th>Situação / Ações</th></tr>
+ ${clientesReais.map(c=>`<tr><td>${esc(c.nome)}</td><td>${esc(c.municipio)}</td><td>${esc(c.uf)}</td><td>${esc(c.telefone)}</td><td>${clientesEquipe.find(p=>p.id===c.vendedor_id)?.nome|| (c.vendedor_id===perfilAtual?.id?'Você':'Outro vendedor')}</td><td>${c.ativo===false?'Inativo':'Ativo'} ${acoesProdutor(c)}</td></tr>`).join('')}</table>`}</div>`;
 }
+
+function acoesProdutor(c){
+ if(!navigator.onLine||!(user==='gestor'||c.vendedor_id===perfilAtual?.id)||!(/^[0-9a-f-]{36}$/i.test(c.id)))return '';
+ return '<button onclick="editarProdutor(\''+c.id+'\')">Editar</button> <button onclick="alterarProdutor(\''+c.id+'\',\'status\')">'+(c.ativo===false?'Reativar':'Inativar')+'</button> <button onclick="alterarProdutor(\''+c.id+'\',\'excluir\')">Excluir</button>';
+}
+async function validarProdutor(id){
+ if(!navigator.onLine)throw Error('Conecte-se à internet.');
+ const {data,error}=await sb.auth.getUser();if(error||data?.user?.id!==perfilAtual?.id)throw Error('Entre novamente.');
+ const p=await CultivarOffline.pending(perfilAtual.id);if(p.length)throw Error('Sincronize todas as pendências antes de continuar.');
+ const a=await sb.from('clientes').select('*').eq('id',id).single();if(a.error)throw a.error;
+ if(!(user==='gestor'||a.data.vendedor_id===perfilAtual.id))throw Error('Sem permissão.');
+ return a.data;
+}
+async function editarProdutor(id){
+ try{const c=await validarProdutor(id);const d=document.createElement('dialog');const f=document.createElement('form');d.append(f);const h=document.createElement('h2');h.textContent='Editar produtor';f.append(h);
+ const campos={nome:'Nome',cpf_cnpj:'CPF/CNPJ',telefone:'Telefone',municipio:'Município',uf:'UF',observacoes:'Observações'};
+ for(const [k,v] of Object.entries(campos)){const l=document.createElement('label');l.textContent=v;const i=document.createElement(k==='observacoes'?'textarea':'input');i.name=k;i.value=c[k]||'';i.required=k==='nome';l.append(i);f.append(l);}
+ const b=document.createElement('button');b.textContent='Salvar';f.append(b);const x=document.createElement('button');x.type='button';x.textContent='Cancelar';x.onclick=()=>d.close();f.append(x);d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal();
+ f.onsubmit=async e=>{e.preventDefault();b.disabled=x.disabled=true;try{await validarProdutor(id);const p=Object.fromEntries(new FormData(f));for(const k of Object.keys(p))p[k]=p[k].trim()||null;if(!p.nome)throw Error('Informe o nome.');const a=await sb.from('clientes').update(p).eq('id',id).select('id').single();if(a.error)throw a.error;d.close();await loadClientesSupabase();alert('Produtor atualizado.');}catch(e){alert(e.message);}finally{b.disabled=x.disabled=false;}};
+ }catch(e){alert(e.message);}
+}
+async function alterarProdutor(id,acao){
+ try{const c=await validarProdutor(id);const excluir=acao==='excluir';if(!confirm((excluir?'Excluir definitivamente ':c.ativo===false?'Reativar ':'Inativar ')+c.nome+'?'))return;
+ const q=sb.from('clientes');const a=await (excluir?q.delete():q.update({ativo:c.ativo===false})).eq('id',id).select('id').single();
+ if(a.error){if(a.error.code==='23503')throw Error('Produtor possui registros vinculados. Utilize Inativar.');throw a.error;}await loadClientesSupabase();alert(excluir?'Produtor excluído.':'Situação atualizada.');
+ }catch(e){alert(e.message);}
+}
+
 async function incluirPendentesCadastro(uid,kind,rows){
  const items=await CultivarOffline.pending(uid);
  const map=new Map(rows.map(x=>[x.id,x]));
@@ -872,7 +900,7 @@ async function loadClientesSupabase(){
  const uid=perfilAtual.id;
  try{
  if(!navigator.onLine)throw Error('Offline');
- const [{data,error},equipe]=await Promise.all([sb.from('clientes').select('id,vendedor_id,nome,cpf_cnpj,telefone,municipio,uf,observacoes,criado_em').order('criado_em',{ascending:false}),user==='gestor'?sb.from('profiles').select('*'):Promise.resolve({data:[]})]);
+ const [{data,error},equipe]=await Promise.all([sb.from('clientes').select('id,vendedor_id,nome,cpf_cnpj,telefone,municipio,uf,observacoes,criado_em,ativo').order('criado_em',{ascending:false}),user==='gestor'?sb.from('profiles').select('*'):Promise.resolve({data:[]})]);
  if(equipe.error)throw equipe.error;
  if(user==='gestor'&&!equipe.error)clientesEquipe=(equipe.data||[]).filter(p=>p.ativo!==false&&p.active!==false);
  clientesCarregando=false;
@@ -909,6 +937,34 @@ async function salvarClienteSupabase(event){
 
 
 let fazendasReais=[],fazendasClientes=[],fazendasErro='',fazendasCarregando=false;
+function acoesFazenda(c){
+ if(!navigator.onLine||!(user==='gestor'||c.vendedor_id===perfilAtual?.id)||!(/^[0-9a-f-]{36}$/i.test(c.id)))return '';
+ return '<button onclick="editarFazenda(\''+c.id+'\')">Editar</button> <button onclick="alterarFazenda(\''+c.id+'\',\'status\')">'+(c.ativo===false?'Reativar':'Inativar')+'</button> <button onclick="alterarFazenda(\''+c.id+'\',\'excluir\')">Excluir</button>';
+}
+async function validarFazenda(id){
+ if(!navigator.onLine)throw Error('Conecte-se à internet.');
+ const {data,error}=await sb.auth.getUser();if(error||data?.user?.id!==perfilAtual?.id)throw Error('Entre novamente.');
+ const p=await CultivarOffline.pending(perfilAtual.id);if(p.length)throw Error('Sincronize todas as pendências antes de continuar.');
+ const a=await sb.from('fazendas').select('*').eq('id',id).single();if(a.error)throw a.error;
+ if(!(user==='gestor'||a.data.vendedor_id===perfilAtual.id))throw Error('Sem permissão.');
+ return a.data;
+}
+async function editarFazenda(id){
+ try{const c=await validarFazenda(id);const d=document.createElement('dialog');const f=document.createElement('form');d.append(f);const h=document.createElement('h2');h.textContent='Editar fazenda';f.append(h);
+ const campos={nome:'Nome',gerente:'Gerente',municipio:'Município',area_total_ha:'Área (ha)',latitude:'Latitude',longitude:'Longitude'};
+ for(const [k,v] of Object.entries(campos)){const l=document.createElement('label');l.textContent=v;const i=document.createElement(k==='observacoes'?'textarea':'input');i.name=k;i.value=c[k]??'';i.required=k==='nome';l.append(i);f.append(l);}
+ const b=document.createElement('button');b.textContent='Salvar';f.append(b);const x=document.createElement('button');x.type='button';x.textContent='Cancelar';x.onclick=()=>d.close();f.append(x);d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal();
+ f.onsubmit=async e=>{e.preventDefault();b.disabled=x.disabled=true;try{await validarFazenda(id);const p=Object.fromEntries(new FormData(f));for(const k of Object.keys(p))p[k]=p[k].trim()||null;if(!p.nome)throw Error('Informe o nome.');for(const k of ['area_total_ha','latitude','longitude']){if(p[k]===null)continue;const n=Number(p[k]);if(!Number.isFinite(n)||(k==='area_total_ha'&&n<0)||(k==='latitude'&&Math.abs(n)>90)||(k==='longitude'&&Math.abs(n)>180))throw Error('Número inválido: '+k);p[k]=n;}const a=await sb.from('fazendas').update(p).eq('id',id).select('id').single();if(a.error)throw a.error;d.close();await loadFazendasSupabase();alert('Fazenda atualizado.');}catch(e){alert(e.message);}finally{b.disabled=x.disabled=false;}};
+ }catch(e){alert(e.message);}
+}
+async function alterarFazenda(id,acao){
+ try{const c=await validarFazenda(id);const excluir=acao==='excluir';if(!confirm((excluir?'Excluir definitivamente ':c.ativo===false?'Reativar ':'Inativar ')+c.nome+'?'))return;
+ const q=sb.from('fazendas');const a=await (excluir?q.delete():q.update({ativo:c.ativo===false})).eq('id',id).select('id').single();
+ if(a.error){if(a.error.code==='23503')throw Error('Fazenda possui registros vinculados. Utilize Inativar.');throw a.error;}await loadFazendasSupabase();alert(excluir?'Fazenda excluído.':'Situação atualizada.');
+ }catch(e){alert(e.message);}
+}
+
+
 function fazendasSupabase(){
  const op=fazendasClientes.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.nome)+'</option>').join('');
  return '<h2>Fazendas — Supabase</h2><div class="notice"><b>Homologação:</b> Produtores e Fazendas consultam e salvam no Supabase. Outros módulos seguem demonstrativos. Use apenas dados fictícios até validar permissões.</div>'+
@@ -922,8 +978,8 @@ function fazendasSupabase(){
  '<div class="field"><label>Longitude</label><input name="longitude" type="number" min="-180" max="180" step="any"></div>'+
  '</div><div class="actions"><button type="submit" '+(fazendasCarregando||!fazendasClientes.length?'disabled':'')+'>Salvar no Supabase</button></div></form></div>'+
  '<div class="panel"><h3>Fazendas cadastradas</h3>'+(fazendasCarregando?'<p>Carregando...</p>':fazendasErro?'<p class="error">'+esc(fazendasErro)+'</p>':
- '<p>'+fazendasReais.length+' fazenda(s) encontrada(s).</p><table><tr><th>Fazenda</th><th>Produtor</th><th>Gerente</th><th>Município</th><th>Área (ha)</th></tr>'+
- fazendasReais.map(f=>'<tr><td>'+esc(f.nome)+'</td><td>'+esc(fazendasClientes.find(c=>c.id===f.cliente_id)?.nome||'Indisponível')+'</td><td>'+esc(f.gerente||'—')+'</td><td>'+esc(f.municipio||'')+'</td><td>'+esc(f.area_total_ha??'')+'</td></tr>').join('')+'</table>')+'</div>';
+ '<p>'+fazendasReais.length+' fazenda(s) encontrada(s).</p><table><tr><th>Fazenda</th><th>Produtor</th><th>Gerente</th><th>Município</th><th>Área (ha)</th><th>Situação / Ações</th></tr>'+
+ fazendasReais.map(f=>'<tr><td>'+esc(f.nome)+'</td><td>'+esc(fazendasClientes.find(c=>c.id===f.cliente_id)?.nome||'Indisponível')+'</td><td>'+esc(f.gerente||'—')+'</td><td>'+esc(f.municipio||'')+'</td><td>'+esc(f.area_total_ha??'')+'</td><td>'+(f.ativo===false?'Inativa':'Ativa')+' '+acoesFazenda(f)+'</td></tr>').join('')+'</table>')+'</div>';
 }
 async function loadFazendasSupabase(){
  if(!perfilAtual)return;
@@ -931,7 +987,7 @@ async function loadFazendasSupabase(){
  const uid=perfilAtual.id;
  try{
  if(!navigator.onLine)throw Error('Offline');
- const [c,f]=await Promise.all([sb.from('clientes').select('id,nome,municipio,vendedor_id').order('nome'),sb.from('fazendas').select('id,cliente_id,vendedor_id,nome,gerente,municipio,area_total_ha,latitude,longitude,criado_em').order('criado_em',{ascending:false})]);
+ const [c,f]=await Promise.all([sb.from('clientes').select('id,nome,municipio,vendedor_id').order('nome'),sb.from('fazendas').select('id,cliente_id,vendedor_id,nome,gerente,municipio,area_total_ha,latitude,longitude,criado_em,ativo').order('criado_em',{ascending:false})]);
  fazendasCarregando=false;fazendasClientes=c.error?[]:c.data||[];fazendasReais=f.error?[]:f.data||[];
  if(c.error||f.error)fazendasErro='Erro ao carregar: '+(c.error?.message||f.error?.message);
 
