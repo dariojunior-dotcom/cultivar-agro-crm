@@ -857,9 +857,37 @@ function clientesSupabase(){
  <div class="panel"><h3>Carteira no Supabase</h3>
  ${clientesCarregando?'<p>Carregando...</p>':clientesErro?'<p class="error">'+esc(clientesErro)+'</p>':
  `<p class="muted">${clientesReais.length} produtor(es) encontrado(s).</p>
- <table><tr><th>Produtor</th><th>Município</th><th>UF</th><th>Telefone</th><th>Responsável</th></tr>
- ${clientesReais.map(c=>`<tr><td>${esc(c.nome)}</td><td>${esc(c.municipio)}</td><td>${esc(c.uf)}</td><td>${esc(c.telefone)}</td><td>${clientesEquipe.find(p=>p.id===c.vendedor_id)?.nome|| (c.vendedor_id===perfilAtual?.id?'Você':'Outro vendedor')}</td></tr>`).join('')}</table>`}</div>`;
+ <table><tr><th>Produtor</th><th>Município</th><th>UF</th><th>Telefone</th><th>Responsável</th><th>Situação / Ações</th></tr>
+ ${clientesReais.map(c=>`<tr><td>${esc(c.nome)}</td><td>${esc(c.municipio)}</td><td>${esc(c.uf)}</td><td>${esc(c.telefone)}</td><td>${clientesEquipe.find(p=>p.id===c.vendedor_id)?.nome|| (c.vendedor_id===perfilAtual?.id?'Você':'Outro vendedor')}</td><td>${c.ativo===false?'Inativo':'Ativo'} ${acoesProdutor(c)}</td></tr>`).join('')}</table>`}</div>`;
 }
+
+function acoesProdutor(c){
+ if(!navigator.onLine||!(user==='gestor'||c.vendedor_id===perfilAtual?.id)||!(/^[0-9a-f-]{36}$/i.test(c.id)))return '';
+ return '<button onclick="editarProdutor(\''+c.id+'\')">Editar</button> <button onclick="alterarProdutor(\''+c.id+'\',\'status\')">'+(c.ativo===false?'Reativar':'Inativar')+'</button> <button onclick="alterarProdutor(\''+c.id+'\',\'excluir\')">Excluir</button>';
+}
+async function validarProdutor(id){
+ if(!navigator.onLine)throw Error('Conecte-se à internet.');
+ const {data,error}=await sb.auth.getUser();if(error||data?.user?.id!==perfilAtual?.id)throw Error('Entre novamente.');
+ const p=await CultivarOffline.pending(perfilAtual.id);if(p.length)throw Error('Sincronize todas as pendências antes de continuar.');
+ const a=await sb.from('clientes').select('*').eq('id',id).single();if(a.error)throw a.error;
+ if(!(user==='gestor'||a.data.vendedor_id===perfilAtual.id))throw Error('Sem permissão.');
+ return a.data;
+}
+async function editarProdutor(id){
+ try{const c=await validarProdutor(id);const d=document.createElement('dialog');const f=document.createElement('form');d.append(f);const h=document.createElement('h2');h.textContent='Editar produtor';f.append(h);
+ const campos={nome:'Nome',cpf_cnpj:'CPF/CNPJ',telefone:'Telefone',municipio:'Município',uf:'UF',observacoes:'Observações'};
+ for(const [k,v] of Object.entries(campos)){const l=document.createElement('label');l.textContent=v;const i=document.createElement(k==='observacoes'?'textarea':'input');i.name=k;i.value=c[k]||'';i.required=k==='nome';l.append(i);f.append(l);}
+ const b=document.createElement('button');b.textContent='Salvar';f.append(b);const x=document.createElement('button');x.type='button';x.textContent='Cancelar';x.onclick=()=>d.close();f.append(x);d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal();
+ f.onsubmit=async e=>{e.preventDefault();b.disabled=x.disabled=true;try{await validarProdutor(id);const p=Object.fromEntries(new FormData(f));for(const k of Object.keys(p))p[k]=p[k].trim()||null;if(!p.nome)throw Error('Informe o nome.');const a=await sb.from('clientes').update(p).eq('id',id).select('id').single();if(a.error)throw a.error;d.close();await loadClientesSupabase();alert('Produtor atualizado.');}catch(e){alert(e.message);}finally{b.disabled=x.disabled=false;}};
+ }catch(e){alert(e.message);}
+}
+async function alterarProdutor(id,acao){
+ try{const c=await validarProdutor(id);const excluir=acao==='excluir';if(!confirm((excluir?'Excluir definitivamente ':c.ativo===false?'Reativar ':'Inativar ')+c.nome+'?'))return;
+ const q=sb.from('clientes');const a=await (excluir?q.delete():q.update({ativo:c.ativo===false})).eq('id',id).select('id').single();
+ if(a.error){if(a.error.code==='23503')throw Error('Produtor possui registros vinculados. Utilize Inativar.');throw a.error;}await loadClientesSupabase();alert(excluir?'Produtor excluído.':'Situação atualizada.');
+ }catch(e){alert(e.message);}
+}
+
 async function incluirPendentesCadastro(uid,kind,rows){
  const items=await CultivarOffline.pending(uid);
  const map=new Map(rows.map(x=>[x.id,x]));
@@ -872,7 +900,7 @@ async function loadClientesSupabase(){
  const uid=perfilAtual.id;
  try{
  if(!navigator.onLine)throw Error('Offline');
- const [{data,error},equipe]=await Promise.all([sb.from('clientes').select('id,vendedor_id,nome,cpf_cnpj,telefone,municipio,uf,observacoes,criado_em').order('criado_em',{ascending:false}),user==='gestor'?sb.from('profiles').select('*'):Promise.resolve({data:[]})]);
+ const [{data,error},equipe]=await Promise.all([sb.from('clientes').select('id,vendedor_id,nome,cpf_cnpj,telefone,municipio,uf,observacoes,criado_em,ativo').order('criado_em',{ascending:false}),user==='gestor'?sb.from('profiles').select('*'):Promise.resolve({data:[]})]);
  if(equipe.error)throw equipe.error;
  if(user==='gestor'&&!equipe.error)clientesEquipe=(equipe.data||[]).filter(p=>p.ativo!==false&&p.active!==false);
  clientesCarregando=false;
