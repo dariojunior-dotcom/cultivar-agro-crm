@@ -512,16 +512,20 @@ async function editarRelatorioVisita(id){
  const localDate=d=>{if(!d)return '';const t=new Date(d);return new Date(t.getTime()-t.getTimezoneOffset()*60000).toISOString().slice(0,16);};
  const data=field('Data da visita',localDate(v.realizada_em),'datetime-local');data.required=true;
  const assunto=field('Assunto',v.assunto,'text'),obs=field('Observações',v.observacoes,'textarea'),prox=field('Próxima visita',localDate(v.proxima_visita_em).slice(0,10),'date');
- const edits=fotos.map((f,i)=>{const desc=field('Descrição da foto '+(i+1),f.descricao,'textarea');desc.maxLength=500;const l=document.createElement('label'),del=document.createElement('input');del.type='checkbox';del.style.width='auto';l.append(del,document.createTextNode(' Remover foto '+(i+1)));form.append(l);return {f,desc,del};});
+ const urls=[];let fechado=false;
+ const fecharEditor=()=>{fechado=true;urls.forEach(u=>URL.revokeObjectURL(u));overlay.remove();};
+ const edits=fotos.map((f,i)=>{const preview=document.createElement('div');preview.style.cssText='margin:16px 0 6px;padding:8px;border:1px solid #cddbd1;border-radius:8px;text-align:center';preview.textContent='Carregando foto '+(i+1)+'...';form.append(preview);
+ sb.storage.from('fotos-visitas').download(f.caminho_arquivo).then(({data,error})=>{if(fechado)return;if(error||!data){preview.textContent='Foto '+(i+1)+' indisponível';return;}const url=URL.createObjectURL(data);urls.push(url);const img=document.createElement('img');img.alt='Foto '+(i+1);img.style.cssText='display:block;max-width:100%;max-height:240px;object-fit:contain;margin:auto';img.src=url;preview.replaceChildren(img);}).catch(()=>{if(!fechado)preview.textContent='Não foi possível carregar a foto';});
+ const desc=field('Descrição da foto '+(i+1),f.descricao,'textarea');desc.maxLength=500;const l=document.createElement('label'),del=document.createElement('input');del.type='checkbox';del.style.width='auto';l.append(del,document.createTextNode(' Remover foto '+(i+1)));form.append(l);return {f,desc,del};});
  const save=document.createElement('button');save.type='submit';save.textContent='Salvar alterações';
- const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancelar';cancel.onclick=()=>overlay.remove();form.append(save,cancel);overlay.append(form);document.body.append(overlay);
+ const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancelar';cancel.onclick=fecharEditor;form.append(save,cancel);overlay.append(form);document.body.append(overlay);
  form.onsubmit=async e=>{e.preventDefault();save.disabled=cancel.disabled=true;try{
  await validarEdicaoVisita(id);
  if(edits.some(x=>x.del.checked)&&!confirm('Remover definitivamente as fotos marcadas?'))return;
  const result=await sb.from('visitas').update({realizada_em:new Date(data.value).toISOString(),assunto:assunto.value.trim()||null,observacoes:obs.value.trim()||null,proxima_visita_em:prox.value?new Date(prox.value+'T12:00:00').toISOString():null}).eq('id',id).select('id').single();if(result.error)throw result.error;
  for(const {f,desc,del} of edits){if(del.checked){const a=await sb.from('visitas_fotos').delete().eq('id',f.id).eq('visita_id',id).select('id').single();if(a.error)throw a.error;const b=await sb.storage.from('fotos-visitas').remove([f.caminho_arquivo]);if(b.error)throw Error('Foto desvinculada, mas arquivo não removido: '+b.error.message);}else if(desc.value!== (f.descricao||'')){const a=await sb.from('visitas_fotos').update({descricao:desc.value}).eq('id',f.id).eq('visita_id',id).select('id').single();if(a.error)throw a.error;}}
- overlay.remove();await loadVisitasSupabase();abrirRelatorioVisita(id);alert('Relatório atualizado. Para adicionar novas fotos, use Anexar foto.');
- }catch(err){alert('Não foi possível concluir todas as alterações. Algumas podem ter sido salvas: '+err.message);overlay.remove();await loadVisitasSupabase();}finally{save.disabled=cancel.disabled=false;}};
+ fecharEditor();await loadVisitasSupabase();abrirRelatorioVisita(id);alert('Relatório atualizado. Para adicionar novas fotos, use Anexar foto.');
+ }catch(err){alert('Não foi possível concluir todas as alterações. Algumas podem ter sido salvas: '+err.message);fecharEditor();await loadVisitasSupabase();}finally{save.disabled=cancel.disabled=false;}};
  }catch(e){alert(e.message||e);}
 }
 async function excluirRelatorioVisita(id){
