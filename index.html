@@ -23,7 +23,7 @@ async function verPendenciasOffline(){
  }else alert('Todos os registros pendentes foram sincronizados.');
  if(resultado.sent){if(tab==='clientes')loadClientesSupabase();if(tab==='fazendas')loadFazendasSupabase();if(tab==='visitas')loadVisitasSupabase();if(tab==='negocios')carregarOportunidadesReais();}
 }
-function go(t){tab=t;render();if(t==='clientes')loadClientesSupabase();if(t==='fazendas')loadFazendasSupabase();if(t==='visitas')loadVisitasSupabase();if(t==='dashboard')carregarPainelReal();if(t==='negocios')carregarOportunidadesReais();if(t==='metas')carregarComercialReal();if(t==='mapa')carregarMapaReal();if(t==='equipe')carregarEquipeGestor()}function render(){document.getElementById('identity').textContent=names[user]+' • V14 • '+(!navigator.onLine?'Offline':offlineAccount()?'Offline autorizado':'Offline não autorizado');document.getElementById('nav').innerHTML=[['dashboard','Painel'],['clientes','Produtores'],['fazendas','Fazendas'],['visitas','Visitas'],['negocios','Oportunidades'],['metas','Metas e share'],['mapa','Mapa e GPS'],...(user==='gestor'?[['equipe','Vendedores']]:[]),['dados','Dados']].map(([k,v])=>`<button class="${tab===k?'active':''}" onclick="go('${k}')">${v}</button>`).join('')+'<button type="button" onclick="verPendenciasOffline()">Sincronizar pendências</button>';try{const page=({dashboard:dashboard,clientes:clientesSupabase,fazendas:fazendasSupabase,visitas:visitasPage,negocios:negocios,metas:metas,dados:dados,mapa:mapa,equipe:paginaEquipeGestor})[tab];document.getElementById('content').innerHTML=page()}catch(e){console.error('Erro ao abrir aba',tab,e);document.getElementById('content').innerHTML='<div class="panel"><h2>Não foi possível abrir esta aba</h2><p>'+esc(e.message||String(e))+'</p><button onclick="go(\'dashboard\')">Voltar ao painel</button></div>'}if(tab==='mapa')setTimeout(drawMap,30)}let painelDados={clientes:0,fazendas:0,visitas:0,vendas:[],metas:[],oportunidades:[],carregando:false,erro:'',porVendedor:[]};
+function go(t){tab=t;render();if(t==='clientes')loadClientesSupabase();if(t==='fazendas')loadFazendasSupabase();if(t==='visitas')loadVisitasSupabase();if(t==='dashboard')carregarPainelReal();if(t==='negocios')carregarOportunidadesReais();if(t==='metas')carregarComercialReal();if(t==='mapa')carregarMapaReal();if(t==='equipe')carregarEquipeGestor()}function render(){document.getElementById('identity').textContent=names[user]+' • V14 • '+(!navigator.onLine?'Offline':offlineAccount()?'Offline autorizado':'Offline não autorizado');document.getElementById('nav').innerHTML=[['dashboard','Painel'],['clientes','Produtores'],['fazendas','Fazendas'],['visitas','Visitas'],['negocios','Oportunidades'],['metas','Metas e share'],['mapa','Mapa e GPS'],...(user==='gestor'?[['equipe','Vendedores']]:[]),['dados','Dados']].map(([k,v])=>`<button class="${tab===k?'active':''}" onclick="go('${k}')">${v}</button>`).join('')+'<button type="button" onclick="verPendenciasOffline()">Sincronizar pendências</button>';try{const page=({dashboard:dashboard,clientes:clientesSupabase,fazendas:fazendasSupabase,visitas:visitasPage,negocios:negocios,metas:metas,dados:dados,mapa:mapa,equipe:paginaEquipeGestor})[tab];document.getElementById('content').innerHTML=page()}catch(e){console.error('Erro ao abrir aba',tab,e);document.getElementById('content').innerHTML='<div class="panel"><h2>Não foi possível abrir esta aba</h2><p>'+esc(e.message||String(e))+'</p><button onclick="go(\'dashboard\')">Voltar ao painel</button></div>'}if(tab==='visitas')prepararRascunhoVisita();if(tab==='mapa')setTimeout(drawMap,30)}let painelDados={clientes:0,fazendas:0,visitas:0,vendas:[],metas:[],oportunidades:[],carregando:false,erro:'',porVendedor:[]};
 async function carregarPainelReal(){
  if(!perfilAtual)return;
  painelDados.carregando=true;painelDados.erro='';if(tab==='dashboard')render();
@@ -94,6 +94,38 @@ function dashboard(){
 function field(label,name,type='text',extra=''){return `<div class="field"><label>${label}</label><input name="${name}" type="${type}" ${extra} required></div>`}function formOpen(kind){return `<form onsubmit="add(event,'${kind}')"><div class="fields">`}function formClose(){return `</div><div class="actions"><button type="submit">Salvar registro</button></div></form>`}function clientes(){return `<h2>Produtores e propriedades</h2><div class="panel"><h3>Novo cadastro</h3>${formOpen('clients')}${field('Fazenda','nome')}${field('Produtor','produtor')}${field('Município','municipio')}${field('Cultura','cultura')}${field('Hectares','hectares','number','min="0" step="0.01"')}${field('Potencial anual (R$)','potencial','number','min="0" step="0.01"')}${ownerField()}${formClose()}</div><div class="panel"><h3>Carteira</h3><table><tr><th>Fazenda</th><th>Produtor</th><th>Município</th><th>Cultura</th><th>Área</th><th>Potencial</th><th>Responsável</th><th></th></tr>${clients().map(x=>`<tr><td>${esc(x.nome)}</td><td>${esc(x.produtor)}</td><td>${esc(x.municipio)}</td><td>${esc(x.cultura)}</td><td>${x.hectares} ha</td><td>${money(x.potencial)}</td><td>${names[x.vendedor]}</td><td><button class="danger" onclick="remove('clients',${x.id})">Excluir</button></td></tr>`).join('')}</table></div>`}
 let visitasReais=[],visitasFotos=[],visitasClientes=[],visitasFazendas=[],visitasErro='',visitasCarregando=false;
 const fotosRascunhoVisita=new WeakMap();
+const camposRascunho=['cliente_id','fazenda_id','realizada_em','assunto','observacoes','proxima_visita_em','lat','lng'];
+const memoriaRascunho=new Map(), filaRascunho=new Map();
+function gravarRascunho(uid,valor,form){
+ memoriaRascunho.set(uid,valor);
+ const status=form?.querySelector('[data-status-rascunho]');if(status)status.textContent='Salvando rascunho...';
+ const tarefa=(filaRascunho.get(uid)||Promise.resolve()).catch(()=>{}).then(async()=>{if(!window.CultivarOffline)throw Error('Armazenamento indisponível');await CultivarOffline.cache(uid,'rascunho-visita-v1',valor);});
+ filaRascunho.set(uid,tarefa);
+ tarefa.then(()=>{if(status&&filaRascunho.get(uid)===tarefa)status.textContent=valor?'Rascunho salvo neste aparelho':'Nenhum rascunho';},()=>{if(status)status.textContent='Falha ao salvar rascunho. Não feche o aplicativo.';});
+ return tarefa;
+}
+function salvarRascunhoVisita(form){
+ const uid=form?.dataset.rascunhoUid;if(!uid||uid!==perfilAtual?.id||!form.isConnected||form.dataset.restaurando)return;
+ const campos=Object.fromEntries(camposRascunho.map(k=>[k,form.elements[k]?.value||'']));
+ const fotos=(fotosRascunhoVisita.get(form)||[]).map(x=>({file:x.file,descricao:x.descricao}));
+ gravarRascunho(uid,{campos,fotos},form);
+}
+async function prepararRascunhoVisita(){
+ const form=document.querySelector('form[data-rascunho-visita]'),uid=perfilAtual?.id;if(!form||!uid)return;
+ form.dataset.rascunhoUid=uid;form.dataset.restaurando='1';
+ const fields=form.querySelector('fieldset');fields.disabled=true;
+ try{
+ let d;if(memoriaRascunho.has(uid))d=memoriaRascunho.get(uid);else{d=await window.CultivarOffline?.cached(uid,'rascunho-visita-v1');if(!memoriaRascunho.has(uid))memoriaRascunho.set(uid,d||null);else d=memoriaRascunho.get(uid);}
+ if(!form.isConnected||perfilAtual?.id!==uid)return;
+ if(d){for(const k of camposRascunho){if(k==='fazenda_id')continue;form.elements[k].value=d.campos[k]||'';}filtrarFazendasVisita(form);form.elements.fazenda_id.value=d.campos.fazenda_id||'';fotosRascunhoVisita.set(form,d.fotos||[]);atualizarFotosRascunho(form);if(d.campos.lat&&d.campos.lng){form.dataset.gpsIniciado='1';form.querySelector('#gpsStatus').textContent='Localização recuperada';}}
+ form.querySelector('[data-status-rascunho]').textContent=d?'Rascunho recuperado neste aparelho':'Nenhum rascunho';
+ }catch(e){form.querySelector('[data-status-rascunho]').textContent='Não foi possível recuperar o rascunho. Reabra a tela.';return;}
+ finally{if(form.isConnected){delete form.dataset.restaurando;fields.disabled=false;}}
+ form.addEventListener('input',()=>salvarRascunhoVisita(form));form.addEventListener('change',()=>salvarRascunhoVisita(form));
+}
+async function descartarRascunhoVisita(form){if(!confirm('Descartar todas as informações e fotos deste rascunho?'))return;try{await gravarRascunho(form.dataset.rascunhoUid,null,form);form.reset();delete form.dataset.gpsIniciado;form.querySelector('#gpsStatus').textContent='Nenhuma localização registrada';fotosRascunhoVisita.delete(form);atualizarFotosRascunho(form);}catch(e){alert('Não foi possível descartar o rascunho.');}}
+async function concluirRascunhoVisita(form){form.reset();fotosRascunhoVisita.delete(form);atualizarFotosRascunho(form);try{await gravarRascunho(form.dataset.rascunhoUid,null,form);}catch(e){alert('Visita registrada, mas não foi possível limpar o rascunho local. Não envie novamente.');}}
+
 function adicionarFotosRascunho(input){
  const form=input.form;if(!form)return;
  const anteriores=fotosRascunhoVisita.get(form)||[];
@@ -103,17 +135,17 @@ function adicionarFotosRascunho(input){
  if(anteriores.length+novas.length>10){alert('Limite de 10 fotos por visita. Você já selecionou '+anteriores.length+'.');return;}
  if(novas.some(f=>!f.type.startsWith('image/')||f.size>10*1024*1024)){alert('Cada foto deve ser uma imagem de até 10 MB.');return;}
  fotosRascunhoVisita.set(form,anteriores.concat(novas.map(file=>({file,descricao:''}))));
- atualizarFotosRascunho(form);
+ atualizarFotosRascunho(form);salvarRascunhoVisita(form);
 }
 function atualizarFotosRascunho(form){
  const lista=form.querySelector('[data-fotos-rascunho]');
  if(!lista)return;
  const fotos=fotosRascunhoVisita.get(form)||[];
- lista.replaceChildren();const p=document.createElement('p');p.textContent=fotos.length+' foto(s) selecionada(s).';lista.append(p);fotos.forEach((item,i)=>{const div=document.createElement('div');div.style.cssText='border:1px solid #ccd9cf;padding:10px;margin:8px 0;border-radius:8px';const label=document.createElement('label');label.textContent='Foto '+(i+1)+' — '+item.file.name+' | Descrição (opcional)';const area=document.createElement('textarea');area.maxLength=500;area.value=item.descricao;area.placeholder='Explique o que aparece nesta foto';area.style.width='100%';area.oninput=()=>item.descricao=area.value;const btn=document.createElement('button');btn.type='button';btn.className='alt';btn.textContent='Remover foto';btn.onclick=()=>{fotos.splice(i,1);atualizarFotosRascunho(form)};div.append(label,area,btn);lista.append(div)});
+ lista.replaceChildren();const p=document.createElement('p');p.textContent=fotos.length+' foto(s) selecionada(s).';lista.append(p);fotos.forEach((item,i)=>{const div=document.createElement('div');div.style.cssText='border:1px solid #ccd9cf;padding:10px;margin:8px 0;border-radius:8px';const label=document.createElement('label');label.textContent='Foto '+(i+1)+' — '+item.file.name+' | Descrição (opcional)';const area=document.createElement('textarea');area.maxLength=500;area.value=item.descricao;area.placeholder='Explique o que aparece nesta foto';area.style.width='100%';area.oninput=()=>{item.descricao=area.value;salvarRascunhoVisita(form)};const btn=document.createElement('button');btn.type='button';btn.className='alt';btn.textContent='Remover foto';btn.onclick=()=>{fotos.splice(i,1);atualizarFotosRascunho(form);salvarRascunhoVisita(form)};div.append(label,area,btn);lista.append(div)});
  const remover=form.querySelector('[data-remover-fotos]');
  if(remover)remover.hidden=!fotos.length;
 }
-function limparFotosRascunho(form){fotosRascunhoVisita.delete(form);atualizarFotosRascunho(form);}
+function limparFotosRascunho(form){fotosRascunhoVisita.delete(form);atualizarFotosRascunho(form);salvarRascunhoVisita(form);}
 
 function lembretesProximasVisitas(){
  const hoje=new Date();hoje.setHours(0,0,0,0);
@@ -134,7 +166,7 @@ function visitasPage(){
  const co=visitasClientes.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.nome)+'</option>').join('');
  const fo=visitasFazendas.map(f=>'<option value="'+esc(f.id)+'" data-cliente="'+esc(f.cliente_id)+'">'+esc(f.nome)+'</option>').join('');
  return '<h2>Visitas — Supabase</h2><div class="notice"><b>Homologação:</b> online salva no Supabase; offline guarda no aparelho e sincroniza depois. Fotos pendentes não devem ser apagadas do navegador.</div>'+
- '<div class="panel"><h3>Registrar visita</h3><form onsubmit="salvarVisitaReal(event)" onfocusin="iniciarGPSVisita(this)"><div class="fields">'+
+ '<div class="panel"><h3>Registrar visita</h3><form data-rascunho-visita onsubmit="salvarVisitaReal(event)" onfocusin="iniciarGPSVisita(this)"><p data-status-rascunho>Recuperando rascunho...</p><fieldset style="border:0;padding:0;margin:0;min-width:0"><div class="fields">'+
  '<div class="field"><label>Produtor</label><select name="cliente_id" required onchange="filtrarFazendasVisita(this.form)"><option value="">Selecione</option>'+co+'</select></div>'+
  '<div class="field"><label>Fazenda (opcional)</label><select name="fazenda_id"><option value="">Sem fazenda</option>'+fo+'</select></div>'+
  '<div class="field"><label>Data da visita</label><input type="datetime-local" name="realizada_em" required></div>'+
@@ -143,7 +175,7 @@ function visitasPage(){
  '<div class="field"><label>Próxima visita / lembrete (opcional)</label><input type="date" name="proxima_visita_em"></div>'+
  '<div class="field wide"><label>Fotos (até 10, máximo de 10 MB cada)</label><input type="file" name="fotos" accept="image/*" multiple onchange="adicionarFotosRascunho(this)"><p data-fotos-rascunho>0 foto(s) selecionada(s) para esta visita.</p><button type="button" class="alt" data-remover-fotos hidden onclick="limparFotosRascunho(this.form)">Limpar fotos</button></div>'+
  '<div class="field wide"><label>GPS (somente com permissão)</label><div class="geo"><button type="button" onclick="captureGPS(this)">📍 Capturar localização</button><span id="gpsStatus" class="muted">Nenhuma localização registrada</span></div><input type="hidden" name="lat"><input type="hidden" name="lng"></div>'+
- '</div><div class="actions"><button type="submit" '+(visitasCarregando||!visitasClientes.length?'disabled':'')+'>Salvar visita no Supabase</button></div></form></div>'+
+ '</div><div class="actions"><button type="submit" '+(visitasCarregando||!visitasClientes.length?'disabled':'')+'>Salvar visita no Supabase</button> <button type="button" class="alt" onclick="descartarRascunhoVisita(this.form)">Descartar rascunho</button></div></fieldset></form></div>'+
  lembretesProximasVisitas()+
  '<div class="panel"><h3>Histórico real</h3>'+(visitasCarregando?'<p>Carregando...</p>':visitasErro?'<p class="error">'+esc(visitasErro)+'</p>':
  '<p>'+visitasReais.length+' visita(s) encontrada(s).</p><div class="actions"><button type="button" onclick="exportarPDFVisitasGerencial()">Exportar relatório gerencial em PDF</button></div><table><tr><th>Data</th><th>Produtor</th><th>Fazenda</th><th>Assunto</th><th>Localização</th><th>Fotos</th></tr>'+
@@ -190,7 +222,7 @@ async function salvarVisitaReal(event){
  if(!navigator.onLine){
   if(!window.CultivarOffline)throw Error('Armazenamento offline não está disponível neste aparelho.');
   await CultivarOffline.enqueue('visita',perfilAtual.id,{...payload,descricoes_fotos:descricoes},files);
-  form.reset();limparFotosRascunho(form);alert('Visita e fotos guardadas neste aparelho. Serão sincronizadas quando houver internet. Não limpe os dados do navegador.');return;
+  await concluirRascunhoVisita(form);alert('Visita e fotos guardadas neste aparelho. Serão sincronizadas quando houver internet. Não limpe os dados do navegador.');return;
  }
  const {data:visita,error}=await sb.from('visitas').insert(payload).select('id').single();if(error)throw error;
  let erros=[];
@@ -211,7 +243,7 @@ async function salvarVisitaReal(event){
    catch(e){erros.push(file.name+': '+meta.error.message+'; falha ao guardar offline: '+(e.message||e));}
   }
  }
- limparFotosRascunho(form);form.reset();
+ await concluirRascunhoVisita(form);
  await loadVisitasSupabase();
  if(erros.length)alert('Visita salva, mas algumas fotos falharam: '+erros.join('; '));
  else alert('Visita salva no Supabase'+(files.length?' com '+files.length+' foto(s).':'.'));
@@ -779,7 +811,7 @@ async function carregarEquipeGestor(){
 function dados(){return '<h2>Dados e segurança</h2><div class="panel"><h3>Registros no Supabase</h3><p>Produtores, fazendas, visitas e fotos, oportunidades, vendas e metas são consultados e cadastrados no banco Supabase. O acesso aos registros depende das políticas de segurança (RLS) configuradas no banco.</p><p class="muted">Exportação e restauração de dados ainda não foram disponibilizadas nesta versão para evitar gerar backups incompletos ou demonstrativos.</p></div>'}
 function add(e,k){e.preventDefault();const d=Object.fromEntries(new FormData(e.target));if(!d.vendedor||!names[d.vendedor]||d.vendedor==='gestor')return alert('Vendedor inválido');if(user!=='gestor')d.vendedor=user;if(k!=='clients'&&!clients().some(c=>c.id==d.cliente))return alert('Cliente inválido');for(let f of ['cliente','hectares','potencial','valor','lat','lng'])if(d[f]!==undefined)d[f]=Number(d[f]);d.id=Math.max(0,...db[k].map(x=>x.id))+1;db[k].push(d);save();render()}function remove(k,id){const item=db[k].find(x=>x.id===id);if(!item||!visible(item))return;if(k==='clients'&&(db.deals.some(x=>x.cliente===id)||db.visits.some(x=>x.cliente===id)))return alert('Exclua primeiro as visitas e oportunidades vinculadas.');if(confirm('Excluir este registro?')){db[k]=db[k].filter(x=>x.id!==id);save();render()}}function updateGoals(e){e.preventDefault();for(const [k,v] of new FormData(e.target))db.goals[k]=Math.max(0,Number(v));save();render()}
 function iniciarGPSVisita(form){if(form.dataset.gpsIniciado)return;form.dataset.gpsIniciado='1';const btn=form.querySelector('.geo button');if(btn)captureGPS(btn)}
-function captureGPS(btn){const form=btn.closest('form'),status=form.querySelector('#gpsStatus');if(!navigator.geolocation){status.textContent='GPS indisponível neste navegador';return}status.textContent='Aguardando permissão...';navigator.geolocation.getCurrentPosition(pos=>{form.elements.lat.value=pos.coords.latitude.toFixed(6);form.elements.lng.value=pos.coords.longitude.toFixed(6);status.textContent='Localização registrada (precisão ~'+Math.round(pos.coords.accuracy)+' m)'},err=>{status.textContent='Não foi possível obter localização: '+err.message},{enableHighAccuracy:true,timeout:15000,maximumAge:0})}
+function captureGPS(btn){const form=btn.closest('form'),status=form.querySelector('#gpsStatus');if(!navigator.geolocation){status.textContent='GPS indisponível neste navegador';return}status.textContent='Aguardando permissão...';navigator.geolocation.getCurrentPosition(pos=>{form.elements.lat.value=pos.coords.latitude.toFixed(6);form.elements.lng.value=pos.coords.longitude.toFixed(6);status.textContent='Localização registrada (precisão ~'+Math.round(pos.coords.accuracy)+' m)';salvarRascunhoVisita(form)},err=>{status.textContent='Não foi possível obter localização: '+err.message},{enableHighAccuracy:true,timeout:15000,maximumAge:0})}
 let mapaVisitasReais=[],mapaErro='',mapaCarregando=false;
 async function carregarMapaReal(){
  if(!sb||!perfilAtual)return;
