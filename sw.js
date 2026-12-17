@@ -1,9 +1,9 @@
 /* Cultivar Agro: interface offline; nunca armazena respostas de APIs. */
-const CACHE='cultivar-shell-v14-refresh1';
+const CACHE='cultivar-shell-v14-metas-anuais4';
 const absolute=p=>new URL(p,self.registration.scope).href;
 const CORE=['index.html','offline.js'].map(absolute);
 const OPTIONAL=['manifest.webmanifest','icons/cultivar.svg','icons/cultivar-apple.png','Cultivar_logo.png'].map(absolute);
-const LIBS=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js','https://unpkg.com/leaflet@1.9.4/dist/leaflet.js','https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'];
+const LIBS=['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js','https://unpkg.com/leaflet@1.9.4/dist/leaflet.js','https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'];
 async function store(c,url){const r=await network(new Request(url,{cache:'reload'}),8000);if(!r.ok)throw Error('HTTP '+r.status+' '+url);await c.put(url,r);}
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await Promise.all(CORE.map(u=>store(c,u)));await Promise.allSettled([...OPTIONAL,...LIBS].map(u=>store(c,u)));await self.skipWaiting()})()));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
