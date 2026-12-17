@@ -1,11 +1,11 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cultivar Agro — CRM Comercial</title><meta name="theme-color" content="#124b32"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Cultivar Agro"><meta name="application-name" content="Cultivar Agro"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="./icons/cultivar.svg"><link rel="apple-touch-icon" href="./icons/cultivar-apple.png"><style>:root{font-family:Inter,system-ui,Arial;color:#20352b;background:#f3f6f3}*{box-sizing:border-box}body{margin:0}header{background:#124b32;color:white;padding:16px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:20px;margin:0}small{opacity:.8}.shell{max-width:1250px;margin:auto;padding:18px}.login{max-width:420px;margin:9vh auto;background:white;border-radius:16px;padding:28px;box-shadow:0 8px 35px #0001}input,select,textarea,button{font:inherit;padding:10px;border:1px solid #cddbd1;border-radius:8px;max-width:100%}input,select,textarea{width:100%;background:white}button{background:#16643f;color:white;border:0;cursor:pointer;font-weight:600}button.alt{background:#e6eee8;color:#164b33}button.danger{background:#a83737}button:disabled{opacity:.5}.nav{display:flex;gap:8px;overflow:auto;padding:14px 0}.nav button{white-space:nowrap}.nav button:not(.active){background:#dce9df;color:#245239}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.card,.panel{background:white;border-radius:12px;padding:18px;box-shadow:0 1px 6px #1232}.metric{font-size:26px;font-weight:800;margin:8px 0}.muted{color:#64786c;font-size:13px}.panel{margin-top:14px;overflow:auto}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.field label{font-size:13px;display:block;margin-bottom:5px;font-weight:600}.field.wide{grid-column:span 3}table{border-collapse:collapse;width:100%;min-width:700px}th,td{padding:10px;text-align:left;border-bottom:1px solid #e5eee7;font-size:13px}th{background:#edf4ee}progress{width:100%;accent-color:#1a8751}.actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.hidden{display:none}.pill{display:inline-block;background:#e0f1e6;color:#155537;padding:4px 8px;border-radius:50px}.error{color:#a83737}.notice{background:#fff6dd;padding:10px;border-radius:8px;font-size:13px;margin-top:12px}@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}.fields{grid-template-columns:1fr}.field.wide{grid-column:auto}.shell{padding:12px}}@media(max-width:440px){.grid{grid-template-columns:1fr 1fr}.metric{font-size:19px}.card{padding:12px}}</style><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script><style>.brandlogo{display:block;width:min(100%,280px);height:auto;margin:0 0 12px;background:#fff;border-radius:10px;padding:7px}.notice{line-height:1.55}#map{height:440px;border-radius:12px;background:#e9eee8}.geo{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.geo button{white-space:nowrap} .maplink{font-size:12px}</style><style>.crm-header{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:16px 22px}.crm-brand{width:100%;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:20px;background:#fff;border-radius:14px;padding:12px 20px;box-sizing:border-box}.crm-logo{display:block;width:370px;max-width:52%;height:145px;object-fit:contain;background:white;border-radius:8px;padding:4px}.crm-brand-sub{text-align:left;color:#184a32}.crm-brand-sub h1,.crm-brand-sub small{color:#184a32!important}.crm-account{display:flex;align-items:center;justify-content:flex-end;gap:12px;width:100%}.crm-brand-sub h1{font-size:clamp(20px,3vw,28px)}@media(max-width:800px){.crm-header{padding:14px 16px}.crm-brand{flex-direction:column;gap:6px;padding:10px}.crm-brand-sub{text-align:center}.crm-logo{width:280px;max-width:90%;height:115px}.crm-account{justify-content:center}}</style><style>.oportunidade-acoes{display:flex;gap:6px;flex-wrap:wrap;min-width:220px}.oportunidade-acoes button{font-size:13px;padding:8px}.oportunidade-modal{width:min(92vw,620px);max-height:90vh;overflow:auto;border:1px solid #cddbd1;border-radius:14px;padding:20px;color:#20352b}.oportunidade-modal::backdrop{background:#10291eb0}.oportunidade-logo{display:block;max-width:220px;width:70%;height:auto;margin:auto}.oportunidade-detalhes{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,1.6fr);gap:10px 14px}.oportunidade-detalhes dt{font-weight:700;color:#164b33}.oportunidade-detalhes dd{margin:0;overflow-wrap:anywhere}.oportunidade-campos{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}.oportunidade-campos label{font-size:13px;font-weight:600}.oportunidade-campos label input,.oportunidade-campos label select{margin-top:4px}.oportunidade-campos p{grid-column:1/-1;margin:0}@media(max-width:480px){.oportunidade-campos{grid-template-columns:1fr}.oportunidade-acoes{min-width:165px}.oportunidade-modal{padding:14px}}@media print{body:has(#oportunidadeRelatorio[open])>*:not(#oportunidadeRelatorio){display:none!important}#oportunidadeRelatorio[open]{position:static;display:block;max-height:none;max-width:none;width:100%;border:0;margin:0;overflow:visible}#oportunidadeRelatorio .actions{display:none}#oportunidadeRelatorio::backdrop{display:none}}</style></head><body><div id="login" class="login"><h1>Cultivar Agro — CRM Comercial</h1><p>Gestão comercial de produtores e equipe</p><form id="authForm" onsubmit="loginReal(event)"><p><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required placeholder="seu@email.com"></p><p><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required placeholder="Sua senha"></p><button id="loginButton" type="submit" style="width:100%">Entrar com Supabase</button><p id="authMessage" class="error" role="alert"></p></form><div class="notice"><b>Versão de homologação com Supabase.</b> O acesso exige uma conta autorizada. Produtores, visitas, oportunidades e metas são consultados no Supabase. O modo offline está em teste: os registros pendentes ficam neste aparelho até a sincronização. <b>Não insira informações confidenciais antes da validação das permissões de acesso (RLS).</b></div></div><div id="app" class="hidden"><header class="crm-header"><div class="crm-brand"><img src="./Cultivar_logo.png" alt="Cultivar Agro" class="crm-logo"><div class="crm-brand-sub"><h1>Cultivar Agro — CRM Comercial</h1><small>Gestão Comercial • Safra 2026/27</small></div></div><div class="crm-account"><span id="identity"></span> <button class="alt" onclick="logout()">Sair</button></div></header><div class="shell"><div class="nav" id="nav"></div><main id="content"></main></div></div><script>
-const KEY='cultivar_agro_crm_demo_v2';let user='gestor',tab='dashboard';const names={gestor:'Gestor',v1:'Vendedor 1',v2:'Vendedor 2',v3:'Vendedor 3',v4:'Vendedor 4'};const seed={clients:[{id:1,nome:'Fazenda Boa Vista',produtor:'João (exemplo)',municipio:'Catalão',cultura:'Soja',hectares:1200,potencial:850000,vendedor:'v1'},{id:2,nome:'Fazenda Horizonte',produtor:'Maria (exemplo)',municipio:'Goiandira',cultura:'Milho',hectares:650,potencial:430000,vendedor:'v2'}],visits:[{id:1,cliente:1,data:'2026-10-20',assunto:'Planejamento de safra',proximo:'2026-10-27',vendedor:'v1'}],deals:[{id:1,cliente:1,produto:'Defensivos',valor:180000,etapa:'Ganha',previsao:'2026-10-20',vendedor:'v1'},{id:2,cliente:2,produto:'Fertilizantes',valor:95000,etapa:'Proposta',previsao:'2026-11-10',vendedor:'v2'}],goals:{v1:1250000,v2:1250000,v3:1250000,v4:1250000}};let db=load();function load(){try{return JSON.parse(localStorage.getItem(KEY))||structuredClone(seed)}catch{return structuredClone(seed)}}function save(){localStorage.setItem(KEY,JSON.stringify(db))}function money(n){return Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0})}function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function visible(x){return user==='gestor'||x.vendedor===user}function clients(){return db.clients.filter(visible)}function deals(){return db.deals.filter(visible)}function visits(){return db.visits.filter(visible)}function cname(id){return db.clients.find(x=>x.id==id)?.nome||'Cliente excluído'}function selectClient(){return clients().map(x=>`<option value="${x.id}">${esc(x.nome)}</option>`).join('')}function ownerField(){return user==='gestor'?`<div class="field"><label>Vendedor</label><select name="vendedor">${Object.keys(names).filter(x=>x!=='gestor').map(x=>`<option value="${x}">${names[x]}</option>`).join('')}</select></div>`:`<input type="hidden" name="vendedor" value="${user}">`}function enter(){throw new Error('Login de demonstração desativado')}async function logout(){document.querySelectorAll('.oportunidade-modal').forEach(d=>d.remove());oportunidadesConta=null;oportunidadesCarga++;oportunidadesReais=[];oportunidadesClientes=[];oportunidadesEquipe=[];offlineMemory=null;localStorage.removeItem('cultivar-offline-auth-v1');await window.CultivarOffline?.cache('device','authorization',null);perfilAtual=null;await sb?.auth.signOut({scope:'local'}).catch(()=>{});document.getElementById('app').classList.add('hidden');document.getElementById('login').classList.remove('hidden');document.getElementById('password').value='';atualizarStatusOffline()}async function sincronizarPendencias(silent=false){
+const KEY='cultivar_agro_crm_demo_v2';let user='gestor',tab='dashboard';const names={gestor:'Gestor',v1:'Vendedor 1',v2:'Vendedor 2',v3:'Vendedor 3',v4:'Vendedor 4'};const seed={clients:[{id:1,nome:'Fazenda Boa Vista',produtor:'João (exemplo)',municipio:'Catalão',cultura:'Soja',hectares:1200,potencial:850000,vendedor:'v1'},{id:2,nome:'Fazenda Horizonte',produtor:'Maria (exemplo)',municipio:'Goiandira',cultura:'Milho',hectares:650,potencial:430000,vendedor:'v2'}],visits:[{id:1,cliente:1,data:'2026-10-20',assunto:'Planejamento de safra',proximo:'2026-10-27',vendedor:'v1'}],deals:[{id:1,cliente:1,produto:'Defensivos',valor:180000,etapa:'Ganha',previsao:'2026-10-20',vendedor:'v1'},{id:2,cliente:2,produto:'Fertilizantes',valor:95000,etapa:'Proposta',previsao:'2026-11-10',vendedor:'v2'}],goals:{v1:1250000,v2:1250000,v3:1250000,v4:1250000}};let db=load();function load(){try{return JSON.parse(localStorage.getItem(KEY))||structuredClone(seed)}catch{return structuredClone(seed)}}function save(){localStorage.setItem(KEY,JSON.stringify(db))}function money(n){return Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0})}function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function visible(x){return user==='gestor'||x.vendedor===user}function clients(){return db.clients.filter(visible)}function deals(){return db.deals.filter(visible)}function visits(){return db.visits.filter(visible)}function cname(id){return db.clients.find(x=>x.id==id)?.nome||'Cliente excluído'}function selectClient(){return clients().map(x=>`<option value="${x.id}">${esc(x.nome)}</option>`).join('')}function ownerField(){return user==='gestor'?`<div class="field"><label>Vendedor</label><select name="vendedor">${Object.keys(names).filter(x=>x!=='gestor').map(x=>`<option value="${x}">${names[x]}</option>`).join('')}</select></div>`:`<input type="hidden" name="vendedor" value="${user}">`}function enter(){throw new Error('Login de demonstração desativado')}async function logout(){document.querySelectorAll('.oportunidade-modal').forEach(d=>d.remove());oportunidadesConta=null;oportunidadesCarga++;oportunidadesReais=[];oportunidadesClientes=[];oportunidadesEquipe=[];comercialConta=null;comercialCarga++;for(const k of ['vendas','metas','potenciais','clientes','equipe'])comercialReal[k]=[];offlineMemory=null;localStorage.removeItem('cultivar-offline-auth-v1');await window.CultivarOffline?.cache('device','authorization',null);perfilAtual=null;await sb?.auth.signOut({scope:'local'}).catch(()=>{});document.getElementById('app').classList.add('hidden');document.getElementById('login').classList.remove('hidden');document.getElementById('password').value='';atualizarStatusOffline()}async function sincronizarPendencias(silent=false){
  if(!perfilAtual||!window.CultivarOffline||!navigator.onLine)return;
  try{await renovarAutorizacaoOffline();const r=await CultivarOffline.sync(sb,perfilAtual.id);if(!silent&&r.failed?.length)alert('Alguns registros continuam pendentes. Verifique sua conexão e as permissões.');if(r.sent){if(tab==='clientes')loadClientesSupabase();if(tab==='fazendas')loadFazendasSupabase();if(tab==='visitas')loadVisitasSupabase();if(tab==='negocios')carregarOportunidadesReais();if(tab==='dashboard')carregarPainelReal();}}
  catch(e){if(!silent)alert('Sincronização pendente: '+(e.message||e))}
 }
-window.addEventListener('online',async()=>{await sincronizarPendencias(true);if(tab==='negocios')carregarOportunidadesReais();});
-window.addEventListener('offline',()=>{if(tab==='negocios')render();});
+window.addEventListener('online',async()=>{await sincronizarPendencias(true);if(tab==='negocios')carregarOportunidadesReais();if(tab==='metas')carregarComercialReal();});
+window.addEventListener('offline',()=>{if(tab==='negocios'||tab==='metas')render();});
 async function verPendenciasOffline(){
  if(!window.CultivarOffline||!perfilAtual){alert('Fila offline indisponível.');return;}
  const pendentes=await CultivarOffline.pending(perfilAtual.id);
@@ -855,19 +855,21 @@ function negocios(){
  (oportunidadesReais.length?'<div style="overflow-x:auto"><table><tr><th>Produtor</th><th>Produto</th><th>Valor</th><th>Etapa</th><th>Probabilidade</th><th>Previsão</th><th>Responsável</th><th>Ações</th></tr>'+linhas+'</table></div>':'<p>Nenhuma oportunidade cadastrada ou visível para este usuário.</p>')+'</div>');
 }
 
-let comercialReal={vendas:[],metas:[],clientes:[],equipe:[],carregando:false,erro:''};
+let comercialReal={vendas:[],metas:[],potenciais:[],clientes:[],equipe:[],carregando:false,erro:''},comercialConta=null,comercialCarga=0;
 async function carregarComercialReal(){
- if(!sb||!perfilAtual)return;
- comercialReal.carregando=true;comercialReal.erro='';if(tab==='metas')render();
+ const uid=perfilAtual?.id,gestor=user==='gestor',carga=++comercialCarga;if(!uid)return;
+ const atual=()=>perfilAtual?.id===uid&&(user==='gestor')===gestor&&carga===comercialCarga;
+ const aplicar=s=>{for(const k of ['vendas','metas','potenciais','clientes'])comercialReal[k]=(s?.[k]||[]).filter(x=>gestor||x.vendedor_id===uid);comercialReal.equipe=gestor?(s?.equipe||[]):[];};
+ if(comercialConta!==uid)aplicar(null);comercialConta=uid;comercialReal.carregando=true;comercialReal.erro='';if(tab==='metas')render();
  try{
-  const requests=[sb.from('vendas').select('*').order('data_venda',{ascending:false}).limit(200),sb.from('metas').select('*').order('competencia',{ascending:false}).limit(200),sb.from('clientes').select('id,nome,vendedor_id').order('nome')];
-  if(user==='gestor')requests.push(sb.from('profiles').select('*'));
-  const results=await Promise.all(requests);
-  for(const r of results)if(r.error)throw r.error;
-  comercialReal.vendas=results[0].data||[];comercialReal.metas=results[1].data||[];
-  comercialReal.clientes=results[2].data||[];comercialReal.equipe=user==='gestor'?(results[3].data||[]).filter(x=>x.ativo!==false&&x.active!==false):[];
- }catch(e){comercialReal.erro=e.message||String(e)}
- finally{comercialReal.carregando=false;if(tab==='metas')render()}
+  if(!navigator.onLine)throw Error('Offline');if(!sb)throw Error('Conexão indisponível.');
+  const requests=[sb.from('vendas').select('*').order('data_venda',{ascending:false}).limit(200),sb.from('metas').select('*').order('competencia',{ascending:false}).limit(200),sb.from('potenciais').select('*').order('safra',{ascending:false}).limit(200),sb.from('clientes').select('id,nome,vendedor_id').order('nome')];
+  if(gestor)requests.push(sb.from('profiles').select('*'));
+  const results=await Promise.all(requests);for(const r of results)if(r.error)throw r.error;if(!atual())return;
+  const snap={vendas:results[0].data||[],metas:results[1].data||[],potenciais:results[2].data||[],clientes:results[3].data||[],equipe:gestor?(results[4].data||[]).map(p=>({id:p.id,nome:p.nome||p.name||p.email||'',ativo:p.ativo,active:p.active})):[]};
+  aplicar(snap);if(window.CultivarOffline)await CultivarOffline.cache(uid,'comercial-v1',snap).catch(console.warn);
+ }catch(e){const snap=(!navigator.onLine||offlineNetworkError(e))&&offlineAccount()?.id===uid?await window.CultivarOffline?.cached(uid,'comercial-v1').catch(()=>null):null;if(!atual())return;aplicar(snap);comercialReal.erro=snap?'':(!navigator.onLine?'Sem dados comerciais salvos neste aparelho. Abra o CRM com internet primeiro.':e.message||String(e));}
+ finally{if(atual()){comercialReal.carregando=false;if(tab==='metas')render();}}
 }
 function numeroComercial(v){
  const t=String(v||'').trim().replace(/\s/g,'');
@@ -894,21 +896,169 @@ async function salvarMetaReal(event){
   const f=new FormData(form),vendedor_id=user==='gestor'?String(f.get('vendedor_id')||''):perfilAtual.id;
   const competencia=String(f.get('competencia')||''),valor=numeroComercial(f.get('valor'));
   if(!vendedor_id||!competencia||!Number.isFinite(valor)||valor<0)throw Error('Informe vendedor, competência e valor válido.');
-  if(user==='gestor'&&!comercialReal.equipe.some(x=>x.id===vendedor_id))throw Error('Selecione um usuário ativo.');
+  if(user==='gestor'&&!comercialReal.equipe.some(x=>x.id===vendedor_id&&x.ativo!==false&&x.active!==false))throw Error('Selecione um usuário ativo.');
   const {error}=await sb.from('metas').insert({vendedor_id,competencia:competencia+'-01',valor});
   if(error)throw error;form.reset();await carregarComercialReal();alert('Meta registrada no Supabase.');
  }catch(e){alert('Não foi possível salvar a meta: '+(e.message||e))}
  finally{button.disabled=false}
 }
+
+const comercialTipos={
+ vendas:{singular:'venda',plural:'Vendas',campos:[['cliente_id','Produtor'],['vendedor_id','Vendedor'],['produto','Produto'],['data_venda','Data da venda'],['valor','Valor (R$)']]},
+ metas:{singular:'meta',plural:'Metas',campos:[['vendedor_id','Vendedor'],['competencia','Competência'],['valor','Valor da meta (R$)']]},
+ potenciais:{singular:'potencial de mercado',plural:'Potenciais de mercado (base do share)',campos:[['cliente_id','Produtor'],['vendedor_id','Vendedor'],['safra','Safra'],['categoria','Categoria'],['valor_mercado_estimado','Valor de mercado estimado (R$)']]}
+};
+function comercialNomeVendedor(id){const p=id===perfilAtual?.id?perfilAtual:comercialReal.equipe.find(x=>x.id===id);return p?.nome||p?.name||p?.email||'Vendedor não identificado';}
+function comercialNomeProdutor(id){return comercialReal.clientes.find(x=>x.id===id)?.nome||'Produtor não identificado';}
+function comercialValor(k,v){
+ if(k==='cliente_id')return comercialNomeProdutor(v);
+ if(k==='vendedor_id')return comercialNomeVendedor(v);
+ if(k==='valor'||k==='valor_mercado_estimado')return moedaOportunidade(v);
+ if(k==='competencia')return /^\d{4}-\d{2}/.test(v||'')?v.slice(0,7).split('-').reverse().join('/'):'—';
+ if(k==='data_venda')return /^\d{4}-\d{2}-\d{2}$/.test(v||'')?v.split('-').reverse().join('/'):'—';
+ return String(v??'').trim()||'—';
+}
+function comercialTipo(t){if(!Object.hasOwn(comercialTipos,t))throw Error('Tipo de registro inválido.');return comercialTipos[t];}
+function comercialLocal(t,id){
+ comercialTipo(t);
+ if(comercialConta!==perfilAtual?.id||(!navigator.onLine&&offlineAccount()?.id!==perfilAtual?.id))throw Error('Entre novamente para consultar os dados.');
+ const x=comercialReal[t].find(r=>r.id===id);
+ if(!oportunidadePermitida(x))throw Error('Registro indisponível ou sem permissão.');
+ return x;
+}
+function comercialCampos(t,x){return comercialTipo(t).campos.map(([k,v])=>[v,comercialValor(k,x[k])]);}
+function acoesComerciais(t,x){
+ if(!oportunidadePermitida(x)||comercialConta!==perfilAtual?.id)return '';
+ const arg="'"+t+"','"+x.id+"'",disabled=navigator.onLine?'':' disabled title="Conecte-se à internet para alterar registros"';
+ return '<div class="oportunidade-acoes"><button type="button" onclick="visualizarComercial('+arg+')">Visualizar relatório</button><button type="button" class="alt" onclick="editarComercial('+arg+')"'+disabled+'>Editar</button><button type="button" class="danger" onclick="excluirComercial('+arg+')"'+disabled+'>Excluir</button><button type="button" class="alt" onclick="gerarPDFComercial('+arg+')">Gerar PDF</button></div>';
+}
+function visualizarComercial(t,id){
+ try{
+ const x=comercialLocal(t,id),d=modalOportunidade('Relatório de '+comercialTipo(t).singular);d.id='oportunidadeRelatorio';d.dataset.comercial=t+id;
+ const logo=document.createElement('img');logo.src='./Cultivar_logo.png';logo.alt='Cultivar Agro';logo.className='oportunidade-logo';d.prepend(logo);
+ const dl=document.createElement('dl');dl.className='oportunidade-detalhes';
+ for(const [k,v] of comercialCampos(t,x)){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;dl.append(dt,dd);}d.append(dl);
+ const aviso=document.createElement('p');aviso.className='muted';aviso.textContent=navigator.onLine?'Cultivar Agro — Gestão Comercial':'Consulta offline — dados da última sincronização.';d.append(aviso);
+ const a=document.createElement('div');a.className='actions';const pdf=document.createElement('button');pdf.textContent='Gerar PDF';pdf.onclick=()=>gerarPDFComercial(t,id);const close=document.createElement('button');close.className='alt';close.textContent='Voltar a Metas e Share';close.onclick=()=>d.close();a.append(pdf,close);d.append(a);d.showModal();
+ }catch(e){alert(e.message||String(e));}
+}
+async function validarComercial(t,id){
+ comercialTipo(t);const uid=perfilAtual?.id;
+ if(!navigator.onLine||!uid||!sb)throw Error('Conecte-se à internet para alterar registros.');
+ const {data,error}=await sb.auth.getUser();if(error||data?.user?.id!==uid||perfilAtual?.id!==uid)throw Error('Entre novamente.');
+ const r=await sb.from(t).select('*').eq('id',id).single();if(r.error)throw r.error;
+ if(perfilAtual?.id!==uid||!oportunidadePermitida(r.data))throw Error('Sem permissão.');
+ return r.data;
+}
+function erroComercial(e){return e.code==='23505'?'Já existe um registro para esta combinação de dados.':e.code==='23503'?'Registro vinculado a outros dados; alteração não permitida.':e.message||String(e);}
+async function payloadComercial(t,f,original,uid){
+ if(perfilAtual?.id!==uid)throw Error('Sessão alterada.');
+ const val=k=>String(f.get(k)??'').trim(),p={};let vendedor_id=original?.vendedor_id;
+ if(t==='metas'){
+  vendedor_id=user==='gestor'?val('vendedor_id'):uid;
+  if(!vendedor_id||(user==='gestor'&&vendedor_id!==original?.vendedor_id&&!comercialReal.equipe.some(x=>x.id===vendedor_id&&x.ativo!==false&&x.active!==false)))throw Error('Selecione um vendedor ativo.');
+  const mes=val('competencia');if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes))throw Error('Informe a competência.');
+  p.competencia=mes+'-01';
+ }else{
+  p.cliente_id=val('cliente_id');
+  if(!p.cliente_id)throw Error('Selecione um produtor.');
+  if(p.cliente_id!==original?.cliente_id){const c=await sb.from('clientes').select('id,vendedor_id').eq('id',p.cliente_id).single();if(c.error)throw c.error;vendedor_id=c.data.vendedor_id;}
+  if(t==='vendas'){p.produto=val('produto');p.data_venda=val('data_venda');if(!p.produto||p.produto.length>160||!/^\d{4}-\d{2}-\d{2}$/.test(p.data_venda))throw Error('Informe produto e data da venda.');}
+  else{p.safra=val('safra');p.categoria=val('categoria');if(!p.safra||!p.categoria)throw Error('Informe safra e categoria.');}
+ }
+ if(!vendedor_id||(user!=='gestor'&&vendedor_id!==uid)||perfilAtual?.id!==uid)throw Error('Responsável fora da carteira autorizada.');
+ p.vendedor_id=vendedor_id;
+ const k=t==='potenciais'?'valor_mercado_estimado':'valor',n=numeroComercial(val(k));
+ if(!val(k)||!Number.isFinite(n)||n<0||(t==='vendas'&&n<=0))throw Error('Informe um valor válido.');
+ p[k]=n;return p;
+}
+async function editarComercial(t,id){
+ try{
+ const uid=perfilAtual?.id,x=await validarComercial(t,id),tipo=comercialTipo(t);
+ const d=modalOportunidade('Editar '+tipo.singular),f=document.createElement('form'),campos=document.createElement('div');campos.className='oportunidade-campos';f.append(campos);d.append(f);
+ function campo(k,label,opts={}){
+ const l=document.createElement('label');l.textContent=label;const i=document.createElement(opts.opcoes?'select':'input');i.name=k;i.required=true;
+ if(opts.opcoes){for(const [key,text] of opts.opcoes){const o=document.createElement('option');o.value=key;o.textContent=text;i.append(o);}}
+ else{i.type=opts.type||'text';if(opts.type==='number'){i.min=t==='vendas'?'0.01':'0';i.step='0.01';}if(k==='produto')i.maxLength=160;}
+ i.value=k==='competencia'?String(x[k]||'').slice(0,7):x[k]??'';l.append(i);campos.append(l);
+ }
+ if(t==='metas'){
+  if(user==='gestor'){const op=comercialReal.equipe.filter(p=>p.ativo!==false&&p.active!==false).map(p=>[p.id,comercialNomeVendedor(p.id)]);if(!op.some(p=>p[0]===x.vendedor_id))op.unshift([x.vendedor_id,comercialNomeVendedor(x.vendedor_id)]);campo('vendedor_id','Vendedor',{opcoes:op});}
+  campo('competencia','Competência',{type:'month'});
+ }else{
+  const op=comercialReal.clientes.filter(c=>user==='gestor'||c.vendedor_id===uid).map(c=>[c.id,c.nome]);if(!op.some(c=>c[0]===x.cliente_id))op.unshift([x.cliente_id,comercialNomeProdutor(x.cliente_id)]);campo('cliente_id','Produtor',{opcoes:op});
+  if(t==='vendas'){campo('produto','Produto');campo('data_venda','Data da venda',{type:'date'});}else{campo('safra','Safra');campo('categoria','Categoria');}
+ }
+ campo(t==='potenciais'?'valor_mercado_estimado':'valor','Valor (R$)',{type:'number'});
+ const a=document.createElement('div');a.className='actions';const b=document.createElement('button');b.type='submit';b.textContent='Salvar alterações';const c=document.createElement('button');c.type='button';c.className='alt';c.textContent='Cancelar';c.onclick=()=>d.close();a.append(b,c);f.append(a);
+ f.onsubmit=async e=>{e.preventDefault();b.disabled=c.disabled=true;try{
+ const atual=await validarComercial(t,id);if(perfilAtual?.id!==uid||tipo.campos.some(([k])=>String(atual[k]??'')!==String(x[k]??'')))throw Error('Registro alterado. Reabra a edição.');
+ const p=await payloadComercial(t,new FormData(f),atual,uid);if(!navigator.onLine||perfilAtual?.id!==uid)throw Error('Conexão ou sessão alterada.');
+ const r=await sb.from(t).update(p).eq('id',id).eq('vendedor_id',atual.vendedor_id).select('id').single();if(r.error||!r.data?.id)throw r.error||Error('Alteração não confirmada.');
+ await atualizarCacheComercial(t,id,p);d.close();await carregarComercialReal();alert('Registro atualizado.');
+ }catch(e){alert('Não foi possível salvar: '+erroComercial(e));}finally{b.disabled=c.disabled=false;}};
+ d.showModal();
+ }catch(e){alert(erroComercial(e));}
+}
+async function atualizarCacheComercial(t,id,p){
+ if(comercialConta!==perfilAtual?.id)return;
+ comercialReal[t]=p?comercialReal[t].map(x=>x.id===id?{...x,...p}:x):comercialReal[t].filter(x=>x.id!==id);
+ if(window.CultivarOffline)await CultivarOffline.cache(comercialConta,'comercial-v1',{vendas:comercialReal.vendas,metas:comercialReal.metas,potenciais:comercialReal.potenciais,clientes:comercialReal.clientes,equipe:comercialReal.equipe}).catch(console.warn);
+}
+const exclusoesComerciais=new Set();
+async function excluirComercial(t,id){
+ const chave=t+id;if(exclusoesComerciais.has(chave))return;exclusoesComerciais.add(chave);
+ try{const uid=perfilAtual?.id,x=await validarComercial(t,id);
+ if(!confirm('Excluir definitivamente este registro de '+comercialTipo(t).singular+' ('+comercialNomeVendedor(x.vendedor_id)+', '+comercialValor(t==='potenciais'?'valor_mercado_estimado':'valor',x[t==='potenciais'?'valor_mercado_estimado':'valor'])+')? Esta ação não pode ser desfeita.'))return;
+ if(!navigator.onLine||perfilAtual?.id!==uid)throw Error('Conexão ou sessão alterada.');
+ const r=await sb.from(t).delete().eq('id',id).eq('vendedor_id',x.vendedor_id).select('id').single();if(r.error||!r.data?.id)throw r.error||Error('Exclusão não confirmada.');
+ await atualizarCacheComercial(t,id,null);await carregarComercialReal();alert('Registro excluído.');
+ }catch(e){alert('Não foi possível excluir: '+erroComercial(e));}finally{exclusoesComerciais.delete(chave);}
+}
+async function salvarPotencialReal(event){
+ event.preventDefault();const f=event.target,b=f.querySelector('button[type=submit]');b.disabled=true;
+ try{const uid=perfilAtual?.id;if(!navigator.onLine||!uid)throw Error('Conecte-se à internet.');
+ const auth=await sb.auth.getUser();if(auth.error||auth.data?.user?.id!==uid)throw Error('Entre novamente.');
+ const p=await payloadComercial('potenciais',new FormData(f),null,uid);const r=await sb.from('potenciais').insert(p);if(r.error)throw r.error;
+ f.reset();await carregarComercialReal();alert('Potencial de mercado registrado.');
+ }catch(e){alert('Não foi possível salvar: '+erroComercial(e));}finally{b.disabled=false;}
+}
+async function gerarPDFComercial(t,id){
+ const uid=perfilAtual?.id;
+ try{
+  comercialLocal(t,id);
+  let PDF;
+  try{PDF=await carregarPdfOportunidade();}catch(e){
+   if(perfilAtual?.id!==uid)throw Error('Sessão alterada.');
+   comercialLocal(t,id);
+   if(document.getElementById('oportunidadeRelatorio')?.dataset.comercial!==t+id)visualizarComercial(t,id);
+   alert('Gerador de arquivo indisponível. Use a opção Salvar como PDF na janela de impressão.');
+   window.print();return;
+  }
+  if(perfilAtual?.id!==uid)throw Error('Sessão alterada.');
+  const x=comercialLocal(t,id),pdf=new PDF({unit:'mm',format:'a4'});let y=0;
+  const cabecalho=()=>{pdf.setDrawColor(23,98,63);pdf.roundedRect(8,8,194,281,4,4);pdf.setTextColor(18,75,50);pdf.setFont('helvetica','bold');pdf.setFontSize(16);pdf.text('CULTIVAR AGRO',105,22,{align:'center'});pdf.setFontSize(13);pdf.text('Relatório de '+comercialTipo(t).singular,105,31,{align:'center'});pdf.setFont('helvetica','normal');pdf.setFontSize(9);pdf.text('Cultivar Agro — Gestão Comercial',105,282,{align:'center'});y=44;};
+  cabecalho();
+  for(const [k,v] of comercialCampos(t,x)){
+   pdf.setFont('helvetica','bold');pdf.setFontSize(10);
+   if(y+17>272){pdf.addPage();cabecalho();pdf.setFont('helvetica','bold');pdf.setFontSize(10);}
+   pdf.text(k,18,y);y+=6;pdf.setFont('helvetica','normal');pdf.setFontSize(11);
+   const linhas=pdf.splitTextToSize(v,174);
+   for(const linha of linhas){if(y>270){pdf.addPage();cabecalho();pdf.setFont('helvetica','normal');pdf.setFontSize(11);}pdf.text(linha,18,y);y+=5.5;}
+   y+=5;
+  }
+  if(!navigator.onLine){if(y>270){pdf.addPage();cabecalho();}pdf.setFontSize(9);pdf.text('Consulta offline — dados da última sincronização.',18,y);}
+  pdf.save('Cultivar_Agro_'+t+'_'+id.slice(0,8)+'.pdf');
+ }catch(e){alert('Não foi possível gerar o PDF: '+(e.message||e));}
+}
+
 function metas(){
+ if(comercialConta!==perfilAtual?.id)return '<h2>Metas e Share</h2><p>Carregando...</p>';
  const clientes=comercialReal.clientes.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.nome)+'</option>').join('');
- const equipe=comercialReal.equipe.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.nome||p.name||p.email||p.id)+'</option>').join('');
- const nomeVendedor=id=>{const p=comercialReal.equipe.find(x=>x.id===id);return p?(p.nome||p.name||p.email||'Vendedor'):id===perfilAtual?.id?(perfilAtual.nome||perfilAtual.name||perfilAtual.email||'Meu usuário'):'Vendedor não identificado';};
- const nomeProdutor=id=>comercialReal.clientes.find(x=>x.id===id)?.nome||'Produtor não identificado';
- const formatarCampo=(k,v)=>k==='cliente_id'?nomeProdutor(v):k==='vendedor_id'?nomeVendedor(v):k==='valor'?money(Number(v||0)):k==='competencia'?String(v||'').slice(0,7):v===null?'—':String(v??'—');
- const linhas=(registros,titulo)=>'<div class="panel"><h3>'+titulo+' — '+registros.length+' registro(s)</h3>'+ 
- (registros.length?'<div style="overflow-x:auto"><table><tr>'+Object.keys(registros[0]).filter(k=>!['id','created_at','updated_at'].includes(k)).map(k=>'<th>'+esc(k.replaceAll('_',' '))+'</th>').join('')+'</tr>'+
- registros.map(x=>'<tr>'+Object.keys(registros[0]).filter(k=>!['id','created_at','updated_at'].includes(k)).map(k=>'<td>'+esc(formatarCampo(k,x[k]))+'</td>').join('')+'</tr>').join('')+'</table></div>':'<p>Nenhum registro disponível para este usuário.</p>')+'</div>';
+ const equipe=comercialReal.equipe.filter(p=>p.ativo!==false&&p.active!==false).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.nome||p.name||p.email||p.id)+'</option>').join('');
+ const linhas=(t)=>{const tipo=comercialTipos[t],registros=comercialReal[t];return '<div class="panel"><h3>'+tipo.plural+' — '+registros.length+' registro(s)</h3>'+
+ (registros.length?'<div style="overflow-x:auto"><table><tr>'+tipo.campos.map(([k,v])=>'<th>'+esc(v)+'</th>').join('')+'<th>Ações</th></tr>'+
+ registros.map(x=>'<tr>'+tipo.campos.map(([k])=>'<td>'+esc(comercialValor(k,x[k]))+'</td>').join('')+'<td>'+acoesComerciais(t,x)+'</td></tr>').join('')+'</table></div>':'<p>Nenhum registro disponível para este usuário.</p>')+'</div>';};
  const venda='<div class="panel"><h3>Registrar venda</h3><form onsubmit="salvarVendaReal(event)"><div class="fields">'+
  '<div class="field"><label>Produtor</label><select name="cliente_id" required><option value="">Selecione</option>'+clientes+'</select></div>'+
  '<div class="field"><label>Produto</label><input name="produto" required maxlength="160"></div>'+
@@ -920,8 +1070,14 @@ function metas(){
  '<div class="field"><label>Competência (mês)</label><input type="month" name="competencia" required></div>'+
  '<div class="field"><label>Valor da meta (R$)</label><input name="valor" inputmode="decimal" placeholder="1000,00" required></div>'+
  '</div><button type="submit">Salvar meta</button></form></div>';
- return '<h2>Vendas e metas — Supabase</h2><div class="notice">Registros reais. O responsável pela venda é o vendedor do produtor. As permissões são verificadas pelo Supabase.</div>'+
- (comercialReal.carregando?'<div class="panel">Consultando vendas e metas...</div>':comercialReal.erro?'<div class="panel">Erro na consulta: '+esc(comercialReal.erro)+'</div>':venda+meta+linhas(comercialReal.vendas,'Vendas')+linhas(comercialReal.metas,'Metas'));
+ const potencial='<div class="panel"><h3>Registrar potencial de mercado</h3><form onsubmit="salvarPotencialReal(event)"><div class="fields">'+
+ '<div class="field"><label>Produtor</label><select name="cliente_id" required><option value="">Selecione</option>'+clientes+'</select></div>'+
+ '<div class="field"><label>Safra</label><input name="safra" placeholder="2026/27" required></div>'+
+ '<div class="field"><label>Categoria</label><input name="categoria" list="categoriasPotencial" required><datalist id="categoriasPotencial"><option value="Defensivos"><option value="Fertilizantes"><option value="Sementes"><option value="Biológicos"><option value="Outros"></datalist></div>'+
+ '<div class="field"><label>Valor de mercado estimado (R$)</label><input name="valor_mercado_estimado" inputmode="decimal" placeholder="1000,00" required></div>'+
+ '</div><button type="submit">Salvar potencial</button></form></div>';
+ return '<h2>Metas e Share — Supabase</h2><div class="notice">'+(navigator.onLine?'Registros reais. As permissões são verificadas pelo Supabase.':'Modo offline: visualize relatórios e gere PDF dos registros salvos. Para cadastrar, editar ou excluir, conecte-se à internet.')+'</div>'+
+ (comercialReal.carregando?'<div class="panel">Consultando registros...</div>':comercialReal.erro?'<div class="panel">Erro na consulta: '+esc(comercialReal.erro)+'</div>':(navigator.onLine?venda+meta+potencial:'')+linhas('vendas')+linhas('metas')+linhas('potenciais'));
 }
 let equipeGestor=[],equipeErro='',equipeCarregando=false;
 function paginaEquipeGestor(){
@@ -1213,7 +1369,7 @@ async function prepararDadosOffline(){
  const uid=perfilAtual?.id;
  if(!uid||!navigator.onLine||!window.CultivarOffline)return false;
  await CultivarOffline.cache(uid,'preparo',null);
- await Promise.all([loadClientesSupabase(),loadFazendasSupabase(),loadVisitasSupabase(),carregarOportunidadesReais()]);
+ await Promise.all([loadClientesSupabase(),loadFazendasSupabase(),loadVisitasSupabase(),carregarOportunidadesReais(),carregarComercialReal()]);
  if(perfilAtual?.id!==uid||!navigator.onLine||clientesErro||fazendasErro||visitasErro)return false;
  const [c,f,v]=await Promise.all(['clientes','fazendas','visitas'].map(k=>CultivarOffline.cached(uid,k)));
  if(!c||!f||!v||(user==='gestor'&&!c.clientesEquipe?.length))return false;
