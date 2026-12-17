@@ -1,5 +1,5 @@
 /* Cultivar Agro: interface offline; nunca armazena respostas de APIs. */
-const CACHE='cultivar-shell-v14-metas-anuais4';
+const CACHE='cultivar-shell-v15-navegacao1';
 const absolute=p=>new URL(p,self.registration.scope).href;
 const CORE=['index.html','offline.js'].map(absolute);
 const OPTIONAL=['manifest.webmanifest','icons/cultivar.svg','icons/cultivar-apple.png','Cultivar_logo.png'].map(absolute);
