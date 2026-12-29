@@ -4,7 +4,7 @@
  function database(){return new Promise((resolve,reject)=>{const q=indexedDB.open(DB,2);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:'id'});if(!d.objectStoreNames.contains('snapshots'))d.createObjectStore('snapshots',{keyPath:'id'})};q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}
  async function run(mode,fn){const db=await database();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,mode),store=tx.objectStore(STORE);let result;try{result=fn(store)}catch(e){db.close();reject(e);return}tx.oncomplete=()=>{db.close();resolve(result)};tx.onerror=()=>{db.close();reject(tx.error)};tx.onabort=()=>{db.close();reject(tx.error)}})}
  async function all(){const db=await database();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readonly');const q=tx.objectStore(STORE).getAll();q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);tx.oncomplete=()=>db.close()})}
- async function enqueue(type,owner,payload,files=[]){const preserved=type==='visita'?await Promise.all(Array.from(files,async f=>f instanceof Blob?{name:f.name||'foto.jpg',type:f.type,bytes:await f.arrayBuffer()}:f)):Array.from(files);const item={id:crypto.randomUUID(),type,owner,payload,files:preserved,created:new Date().toISOString()};await run('readwrite',store=>store.put(item));return item}
+ async function enqueue(type,owner,payload,files=[]){const preserved=await Promise.all(Array.from(files,async f=>{if(f instanceof Blob)return {name:f.name||'foto.jpg',type:f.type||'image/jpeg',bytes:await f.arrayBuffer()};if(f?.bytes instanceof ArrayBuffer||f?.bytes instanceof Uint8Array)return {name:f.name||'foto.jpg',type:f.type||'image/jpeg',bytes:f.bytes};throw Error('Não foi possível preservar o conteúdo binário da foto.');}));const item={id:crypto.randomUUID(),type,owner,payload,files:preserved,created:new Date().toISOString()};await run('readwrite',store=>store.put(item));return item}
  async function cache(owner,type,data){const db=await database();return new Promise((resolve,reject)=>{const tx=db.transaction('snapshots','readwrite');tx.objectStore('snapshots').put({id:owner+':'+type,data});tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error)}})}
  async function cached(owner,type){const db=await database();return new Promise((resolve,reject)=>{const tx=db.transaction('snapshots','readonly');const q=tx.objectStore('snapshots').get(owner+':'+type);q.onsuccess=()=>resolve(q.result?.data||null);q.onerror=()=>reject(q.error);tx.oncomplete=()=>db.close()})}
  async function remove(id){await run('readwrite',store=>store.delete(id))}
@@ -32,11 +32,17 @@
       if(!visita_id||!vendedor_id||item.files.length!==1)throw Error('Foto pendente incompleta.');
       const {data:visit,error:visitError}=await sb.from('visitas').select('id,vendedor_id').eq('id',visita_id).single();
       if(visitError||!visit||visit.vendedor_id!==vendedor_id)throw Error('Visita indisponível ou sem autorização.');
-      const file=item.files[0];
-      if(!(file instanceof Blob)||!file.size||file.size>10*1024*1024||!file.type.startsWith('image/'))throw Error('Imagem pendente inválida.');
+      const stored=item.files[0];
+      let file;
+      if(stored instanceof Blob)file=stored;
+      else if(stored?.bytes instanceof ArrayBuffer||stored?.bytes instanceof Uint8Array)file=new Blob([stored.bytes],{type:stored.type||'image/jpeg'});
+      else if(stored instanceof ArrayBuffer||stored instanceof Uint8Array)file=new Blob([stored],{type:'image/jpeg'});
+      else throw Error('Foto pendente sem conteúdo binário recuperável. Não apague os dados do Safari.');
+      if(!file.size||file.size>10*1024*1024||!file.type.startsWith('image/'))throw Error('Imagem pendente inválida.');
       const {count,error:countError}=await sb.from('visitas_fotos').select('id',{count:'exact',head:true}).eq('visita_id',visita_id);
       if(countError)throw countError;
-      const ext=(file.name?.split('.').pop()||'jpg').replace(/[^a-z0-9]/gi,'').slice(0,8)||'jpg';
+      const filename=stored?.name||file.name||'foto.jpg';
+      const ext=(filename.split('.').pop()||'jpg').replace(/[^a-z0-9]/gi,'').slice(0,8)||'jpg';
       const path=vendedor_id+'/'+visita_id+'/'+item.id+'.'+ext;
       const {data:existing,error:lookupError}=await sb.from('visitas_fotos').select('id').eq('caminho_arquivo',path).maybeSingle();
       if(lookupError)throw lookupError;
