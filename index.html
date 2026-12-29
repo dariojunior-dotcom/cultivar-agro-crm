@@ -64,7 +64,7 @@ function go(t){
  if(t==='mapa')carregarMapaReal();if(t==='equipe')carregarEquipeGestor();
 }
 function render(){
- document.getElementById('identity').textContent=names[user]+' • V17 • '+(!navigator.onLine?'Offline':offlineAccount()?'Offline autorizado':'Offline não autorizado');
+ document.getElementById('identity').textContent=names[user]+' • V18 • '+(!navigator.onLine?'Offline':offlineAccount()?'Offline autorizado':'Offline não autorizado');
  const menus=menusCRM.filter(g=>!g.gestor||user==='gestor');
  const g=menus.find(x=>x.itens.some(p=>p[0]===tab))||menus[0];gestaoGrupo=g.id;
  const filtro=user==='gestor'&&!['equipe','referencias','dados'].includes(tab)?'<div class="crm-scope"><label for="crmVendedor">Carteira / vendedor</label><select id="crmVendedor" onchange="gestaoTrocarVendedor(this.value)"><option value="">Toda a equipe</option>'+gestaoOpcoes().map(([id,nome])=>'<option value="'+esc(id)+'" '+(gestaoVendedor()===id?'selected':'')+'>'+esc(nome)+'</option>').join('')+'</select></div>':'';
@@ -141,8 +141,8 @@ function dashboard(){
 }
 function field(label,name,type='text',extra=''){return `<div class="field"><label>${label}</label><input name="${name}" type="${type}" ${extra} required></div>`}function formOpen(kind){return `<form onsubmit="add(event,'${kind}')"><div class="fields">`}function formClose(){return `</div><div class="actions"><button type="submit">Salvar registro</button></div></form>`}function clientes(){return `<h2>Produtores e propriedades</h2><div class="panel"><h3>Novo cadastro</h3>${formOpen('clients')}${field('Fazenda','nome')}${field('Produtor','produtor')}${field('Município','municipio')}${field('Cultura','cultura')}${field('Hectares','hectares','number','min="0" step="0.01"')}${field('Potencial anual (R$)','potencial','number','min="0" step="0.01"')}${ownerField()}${formClose()}</div><div class="panel"><h3>Carteira</h3><table><tr><th>Fazenda</th><th>Produtor</th><th>Município</th><th>Cultura</th><th>Área</th><th>Potencial</th><th>Responsável</th><th></th></tr>${clients().map(x=>`<tr><td>${esc(x.nome)}</td><td>${esc(x.produtor)}</td><td>${esc(x.municipio)}</td><td>${esc(x.cultura)}</td><td>${x.hectares} ha</td><td>${money(x.potencial)}</td><td>${names[x.vendedor]}</td><td><button class="danger" onclick="remove('clients',${x.id})">Excluir</button></td></tr>`).join('')}</table></div>`}
 let visitasReais=[],visitasFotos=[],visitasClientes=[],visitasFazendas=[],visitasErro='',visitasCarregando=false;
-const fotosRascunhoVisita=new WeakMap();
-const camposRascunho=['cliente_id','fazenda_id','realizada_em','assunto','observacoes','proxima_visita_em','lat','lng'];
+const fotosRascunhoVisita=new WeakMap(), anexoTecnicoRascunho=new WeakMap();
+const camposRascunho=['cliente_id','fazenda_id','realizada_em','assunto','observacoes','recomendacao_tecnica','proxima_visita_em','lat','lng'];
 const memoriaRascunho=new Map(), filaRascunho=new Map();
 function gravarRascunho(uid,valor,form){
  memoriaRascunho.set(uid,valor);
@@ -156,7 +156,7 @@ function salvarRascunhoVisita(form){
  const uid=form?.dataset.rascunhoUid;if(!uid||uid!==perfilAtual?.id||!form.isConnected||form.dataset.restaurando)return;
  const campos=Object.fromEntries(camposRascunho.map(k=>[k,form.elements[k]?.value||'']));
  const fotos=(fotosRascunhoVisita.get(form)||[]).map(x=>({file:x.file,descricao:x.descricao}));
- gravarRascunho(uid,{campos,fotos},form);
+ gravarRascunho(uid,{campos,fotos,anexo:anexoTecnicoRascunho.get(form)||null},form);
 }
 async function prepararRascunhoVisita(){
  const form=document.querySelector('form[data-rascunho-visita]'),uid=perfilAtual?.id;if(!form||!uid)return;
@@ -165,22 +165,25 @@ async function prepararRascunhoVisita(){
  try{
  let d;if(memoriaRascunho.has(uid))d=memoriaRascunho.get(uid);else{d=await window.CultivarOffline?.cached(uid,'rascunho-visita-v1');if(!memoriaRascunho.has(uid))memoriaRascunho.set(uid,d||null);else d=memoriaRascunho.get(uid);}
  if(!form.isConnected||perfilAtual?.id!==uid)return;
- if(d){for(const k of camposRascunho){if(k==='fazenda_id')continue;form.elements[k].value=d.campos[k]||'';}filtrarFazendasVisita(form);form.elements.fazenda_id.value=d.campos.fazenda_id||'';fotosRascunhoVisita.set(form,d.fotos||[]);atualizarFotosRascunho(form);if(d.campos.lat&&d.campos.lng){form.dataset.gpsIniciado='1';form.querySelector('#gpsStatus').textContent='Localização recuperada';}}
+ if(d){for(const k of camposRascunho){if(k==='fazenda_id')continue;form.elements[k].value=d.campos[k]||'';}filtrarFazendasVisita(form);form.elements.fazenda_id.value=d.campos.fazenda_id||'';fotosRascunhoVisita.set(form,d.fotos||[]);if(d.anexo)anexoTecnicoRascunho.set(form,d.anexo);atualizarAnexoTecnico(form);atualizarFotosRascunho(form);if(d.campos.lat&&d.campos.lng){form.dataset.gpsIniciado='1';form.querySelector('#gpsStatus').textContent='Localização recuperada';}}
  form.querySelector('[data-status-rascunho]').textContent=d?'Rascunho recuperado neste aparelho':'Nenhum rascunho';
  }catch(e){form.querySelector('[data-status-rascunho]').textContent='Não foi possível recuperar o rascunho. Reabra a tela.';return;}
  finally{if(form.isConnected){delete form.dataset.restaurando;fields.disabled=false;}}
  form.addEventListener('input',()=>salvarRascunhoVisita(form));form.addEventListener('change',()=>salvarRascunhoVisita(form));
 }
-async function descartarRascunhoVisita(form){if(!confirm('Descartar todas as informações e fotos deste rascunho?'))return;try{await gravarRascunho(form.dataset.rascunhoUid,null,form);form.reset();delete form.dataset.gpsIniciado;form.querySelector('#gpsStatus').textContent='Nenhuma localização registrada';fotosRascunhoVisita.delete(form);atualizarFotosRascunho(form);}catch(e){alert('Não foi possível descartar o rascunho.');}}
+async function descartarRascunhoVisita(form){if(!confirm('Descartar todas as informações e fotos deste rascunho?'))return;try{await gravarRascunho(form.dataset.rascunhoUid,null,form);form.reset();anexoTecnicoRascunho.delete(form);atualizarAnexoTecnico(form);delete form.dataset.gpsIniciado;form.querySelector('#gpsStatus').textContent='Nenhuma localização registrada';fotosRascunhoVisita.delete(form);atualizarFotosRascunho(form);}catch(e){alert('Não foi possível descartar o rascunho.');}}
 async function concluirRascunhoVisita(form){form.reset();fotosRascunhoVisita.delete(form);atualizarFotosRascunho(form);try{await gravarRascunho(form.dataset.rascunhoUid,null,form);}catch(e){alert('Visita registrada, mas não foi possível limpar o rascunho local. Não envie novamente.');}}
 
+function atualizarAnexoTecnico(form){const el=form.querySelector('[data-anexo-tecnico]');if(el)el.textContent=anexoTecnicoRascunho.get(form)?.name||'Nenhum anexo';}
+function selecionarAnexoTecnico(input){const f=input.files[0],form=input.form;input.value='';if(!f)return;if(!['image/jpeg','image/png','image/webp'].includes(f.type)||!f.size||f.size>10485760){alert('Selecione JPEG, PNG ou WebP de até 10 MB.');return;}anexoTecnicoRascunho.set(form,f);atualizarAnexoTecnico(form);salvarRascunhoVisita(form);}
+function removerAnexoTecnico(form){anexoTecnicoRascunho.delete(form);atualizarAnexoTecnico(form);salvarRascunhoVisita(form);}
 function adicionarFotosRascunho(input){
  const form=input.form;if(!form)return;
  const anteriores=fotosRascunhoVisita.get(form)||[];
  const novas=Array.from(input.files||[]);
  input.value='';
  if(!novas.length)return;
- if(anteriores.length+novas.length>10){alert('Limite de 10 fotos por visita. Você já selecionou '+anteriores.length+'.');return;}
+ if(anteriores.length+novas.length>12){alert('Limite de 12 fotos por visita. Você já selecionou '+anteriores.length+'.');return;}
  if(novas.some(f=>!f.type.startsWith('image/')||f.size>10*1024*1024)){alert('Cada foto deve ser uma imagem de até 10 MB.');return;}
  fotosRascunhoVisita.set(form,anteriores.concat(novas.map(file=>({file,descricao:''}))));
  atualizarFotosRascunho(form);salvarRascunhoVisita(form);
@@ -219,9 +222,10 @@ function visitasPage(){
  '<div class="field"><label>Fazenda (opcional)</label><select name="fazenda_id"><option value="">Sem fazenda</option>'+fo+'</select></div>'+
  '<div class="field"><label>Data da visita</label><input type="datetime-local" name="realizada_em" required></div>'+
  '<div class="field"><label>Assunto</label><input name="assunto"></div>'+
- '<div class="field wide"><label>Observações e resultado</label><textarea name="observacoes"></textarea></div>'+
+ '<div class="field wide"><label>Observações e resultado</label><textarea name="observacoes"></textarea></div>'+ 
+ '<div class="field wide"><label>Recomendação técnica</label><textarea name="recomendacao_tecnica"></textarea><label>Anexo técnico (1 foto, até 10 MB)</label><input type="file" accept="image/jpeg,image/png,image/webp" onchange="selecionarAnexoTecnico(this)"><p data-anexo-tecnico>Nenhum anexo</p><button type="button" class="alt" onclick="removerAnexoTecnico(this.form)">Remover anexo</button></div>'+
  '<div class="field"><label>Próxima visita / lembrete (opcional)</label><input type="date" name="proxima_visita_em"></div>'+
- '<div class="field wide"><label>Fotos (até 10, máximo de 10 MB cada)</label><input type="file" name="fotos" accept="image/*" multiple onchange="adicionarFotosRascunho(this)"><p data-fotos-rascunho>0 foto(s) selecionada(s) para esta visita.</p><button type="button" class="alt" data-remover-fotos hidden onclick="limparFotosRascunho(this.form)">Limpar fotos</button></div>'+
+ '<div class="field wide"><label>Fotos (até 12, máximo de 10 MB cada)</label><input type="file" name="fotos" accept="image/*" multiple onchange="adicionarFotosRascunho(this)"><p data-fotos-rascunho>0 foto(s) selecionada(s) para esta visita.</p><button type="button" class="alt" data-remover-fotos hidden onclick="limparFotosRascunho(this.form)">Limpar fotos</button></div>'+
  '<div class="field wide"><label>GPS (somente com permissão)</label><div class="geo"><button type="button" onclick="captureGPS(this)">📍 Capturar localização</button><span id="gpsStatus" class="muted">Nenhuma localização registrada</span></div><input type="hidden" name="lat"><input type="hidden" name="lng"></div>'+
  '</div><div class="actions"><button type="submit" '+(visitasCarregando||!visitasClientes.length?'disabled':'')+'>Salvar visita no Supabase</button> <button type="button" class="alt" onclick="descartarRascunhoVisita(this.form)">Descartar rascunho</button></div></fieldset></form></div>'+
  lembretesProximasVisitas()+
@@ -237,7 +241,7 @@ async function loadVisitasSupabase(){
  const [c,f,v,p]=await Promise.all([
  sb.from('clientes').select('id,nome,vendedor_id').order('nome'),
  sb.from('fazendas').select('id,nome,cliente_id,vendedor_id,gerente').order('nome'),
- sb.from('visitas').select('id,cliente_id,fazenda_id,vendedor_id,realizada_em,assunto,observacoes,proxima_visita_em,latitude,longitude').order('realizada_em',{ascending:false}).limit(100),
+ sb.from('visitas').select('id,cliente_id,fazenda_id,vendedor_id,realizada_em,assunto,observacoes,recomendacao_tecnica,recomendacao_anexo_caminho,recomendacao_anexo_nome,proxima_visita_em,latitude,longitude').order('realizada_em',{ascending:false}).limit(100),
  sb.from('visitas_fotos').select('id,visita_id,vendedor_id,caminho_arquivo,descricao').limit(1000)
  ]);
  visitasCarregando=false;
@@ -262,15 +266,16 @@ async function salvarVisitaReal(event){
  const fazenda=visitasFazendas.find(f=>f.id===d.get('fazenda_id'));
  if(d.get('fazenda_id')&&(!fazenda||fazenda.cliente_id!==cliente.id))throw Error('Fazenda não pertence ao produtor.');
  const anexos=Array.from(fotosRascunhoVisita.get(form)||[]),files=anexos.map(x=>x.file),descricoes=anexos.map(x=>String(x.descricao||'').trim().slice(0,500));
- if(files.length>10)throw Error('Selecione no máximo 10 fotos.');
+ if(files.length>12)throw Error('Selecione no máximo 12 fotos.');
  for(const file of files)if(!file.type.startsWith('image/')||file.size>10*1024*1024)throw Error('Cada arquivo deve ser uma imagem de até 10 MB.');
  const data=String(d.get('realizada_em')||'');if(!data||!Number.isFinite(Date.parse(data)))throw Error('Informe a data da visita.');
- const payload={cliente_id:cliente.id,fazenda_id:fazenda?.id||null,vendedor_id:cliente.vendedor_id,realizada_em:new Date(data).toISOString(),assunto:String(d.get('assunto')||'').trim()||null,observacoes:String(d.get('observacoes')||'').trim()||null,proxima_visita_em:d.get('proxima_visita_em')?new Date(String(d.get('proxima_visita_em'))+'T12:00:00').toISOString():null};
+ const payload={cliente_id:cliente.id,fazenda_id:fazenda?.id||null,vendedor_id:cliente.vendedor_id,realizada_em:new Date(data).toISOString(),assunto:String(d.get('assunto')||'').trim()||null,observacoes:String(d.get('observacoes')||'').trim()||null,recomendacao_tecnica:String(d.get('recomendacao_tecnica')||'').trim()||null,proxima_visita_em:d.get('proxima_visita_em')?new Date(String(d.get('proxima_visita_em'))+'T12:00:00').toISOString():null};
  if(d.get('lat')&&d.get('lng')){payload.latitude=Number(d.get('lat'));payload.longitude=Number(d.get('lng'));}else if(!confirm('A localização GPS não foi capturada. Deseja salvar a visita sem localização?')){button.disabled=false;return;}
- if(!navigator.onLine){
+ const tecnico=anexoTecnicoRascunho.get(form);
+ if(!navigator.onLine||tecnico){
   if(!window.CultivarOffline)throw Error('Armazenamento offline não está disponível neste aparelho.');
-  await CultivarOffline.enqueue('visita',perfilAtual.id,{...payload,descricoes_fotos:descricoes},files);
-  await concluirRascunhoVisita(form);alert('Visita e fotos guardadas neste aparelho. Serão sincronizadas quando houver internet. Não limpe os dados do navegador.');return;
+  await CultivarOffline.enqueue('visita',perfilAtual.id,{...payload,descricoes_fotos:descricoes,anexo_tecnico:!!tecnico},tecnico?[...files,tecnico]:files);
+  await concluirRascunhoVisita(form);if(navigator.onLine){await sincronizarPendencias(true);await loadVisitasSupabase();return;}alert('Visita e fotos guardadas neste aparelho. Serão sincronizadas quando houver internet. Não limpe os dados do navegador.');return;
  }
  const {data:visita,error}=await sb.from('visitas').insert(payload).select('id').single();if(error)throw error;
  let erros=[];
@@ -318,14 +323,14 @@ async function processarFotosSelecionadas(id,files,descricoes=[]){
  if(!visita)throw Error('Visita não encontrada.');
   if(!files.length)return;
   const existentes=visitasFotos.filter(f=>f.visita_id===id).length;
-  if(existentes+files.length>10){alert('Limite de 10 fotos por visita. Restam '+(10-existentes)+' vagas.');return;}
+  if(existentes+files.length>12){alert('Limite de 12 fotos por visita. Restam '+(12-existentes)+' vagas.');return;}
   if(files.some(f=>!f.type.startsWith('image/')||f.size>10*1024*1024)){alert('Cada foto deve ser uma imagem de até 10 MB.');return;}
   if(!confirm('Anexar '+files.length+' foto(s) à visita existente? Isso não cria outra visita.'))return;
   if(!navigator.onLine){
    if(!window.CultivarOffline||!perfilAtual)throw Error('Armazenamento offline indisponível.');
    const pendentes=await CultivarOffline.pending(perfilAtual.id);
    const jaGuardadas=pendentes.filter(p=>p.type==='foto_pendente'&&p.payload?.visita_id===id).reduce((total,p)=>total+p.files.length,0);
-   if(existentes+jaGuardadas+files.length>10)throw Error('Limite de 10 fotos por visita, incluindo fotos pendentes.');
+   if(existentes+jaGuardadas+files.length>12)throw Error('Limite de 12 fotos por visita, incluindo fotos pendentes.');
    for(let i=0;i<files.length;i++)await CultivarOffline.enqueue('foto_pendente',perfilAtual.id,{visita_id:id,vendedor_id:visita.vendedor_id,descricao:descricoes[i]||''},[files[i]]);
    alert(files.length+' foto(s) guardada(s) neste aparelho para esta visita. Sincronize ao voltar a internet. Não limpe os dados do navegador.');
    return;
@@ -532,8 +537,8 @@ function pdfNomeVendedor(v){
  const lista=Array.isArray(oportunidadesEquipe)?oportunidadesEquipe:[];
  return pdfVendedoresNomes[id]||lista.find(p=>p.id===id)?.nome||(perfilAtual?.id===id?perfilAtual.nome:null)||'Vendedor não identificado';
 }
-function pdfDetalhesVisita(v){
- return '<table>'+pdfLinha('Data',new Date(v.realizada_em).toLocaleString('pt-BR'))+pdfLinha('Cliente / produtor',visitasClientes.find(c=>c.id===v.cliente_id)?.nome)+pdfLinha('Fazenda',visitasFazendas.find(f=>f.id===v.fazenda_id)?.nome)+pdfLinha('Gerente da fazenda',visitasFazendas.find(f=>f.id===v.fazenda_id)?.gerente||'Não informado')+pdfLinha('Vendedor',pdfNomeVendedor(v))+pdfLinha('Assunto',v.assunto)+pdfLinha('Observações e resultado',v.observacoes)+pdfLinha('Próximo contato',v.proxima_visita_em?String(v.proxima_visita_em).slice(0,10).split('-').reverse().join('/'):'Não agendado')+pdfLinha('Localização GPS',v.latitude!=null&&v.longitude!=null?Number(v.latitude).toFixed(6)+', '+Number(v.longitude).toFixed(6):'GPS não registrado')+(v.latitude!=null&&v.longitude!=null?'<tr><th>Mapa</th><td><a href="https://www.google.com/maps?q='+encodeURIComponent(v.latitude+','+v.longitude)+'" target="_blank" rel="noopener noreferrer">Abrir localização no Google Maps</a></td></tr>':'')+'</table>';
+function pdfDetalhesVisita(v,anexoHtml=''){
+ return '<table>'+pdfLinha('Data',new Date(v.realizada_em).toLocaleString('pt-BR'))+pdfLinha('Cliente / produtor',visitasClientes.find(c=>c.id===v.cliente_id)?.nome)+pdfLinha('Fazenda',visitasFazendas.find(f=>f.id===v.fazenda_id)?.nome)+pdfLinha('Gerente da fazenda',visitasFazendas.find(f=>f.id===v.fazenda_id)?.gerente||'Não informado')+pdfLinha('Vendedor',pdfNomeVendedor(v))+pdfLinha('Assunto',v.assunto)+pdfLinha('Observações e resultado',v.observacoes)+pdfLinha('Recomendação técnica',v.recomendacao_tecnica)+(anexoHtml||pdfLinha('Anexo técnico',v.recomendacao_anexo_nome))+pdfLinha('Próximo contato',v.proxima_visita_em?String(v.proxima_visita_em).slice(0,10).split('-').reverse().join('/'):'Não agendado')+pdfLinha('Localização GPS',v.latitude!=null&&v.longitude!=null?Number(v.latitude).toFixed(6)+', '+Number(v.longitude).toFixed(6):'GPS não registrado')+(v.latitude!=null&&v.longitude!=null?'<tr><th>Mapa</th><td><a href="https://www.google.com/maps?q='+encodeURIComponent(v.latitude+','+v.longitude)+'" target="_blank" rel="noopener noreferrer">Abrir localização no Google Maps</a></td></tr>':'')+'</table>';
 }
 function pdfArquivoParaDataURL(arquivo){
  return new Promise((resolve,reject)=>{const leitor=new FileReader();leitor.onload=()=>resolve(leitor.result);leitor.onerror=()=>reject(Error('Não foi possível ler a foto.'));leitor.readAsDataURL(arquivo);});
@@ -542,8 +547,23 @@ async function exportarPDFVisita(id){
  const v=visitasReais.find(x=>x.id===id);if(!v){alert('Visita não encontrada.');return;}
  const janela=pdfJanela();if(!janela)return;
  await pdfCarregarNomesVendedores();
- const fotos=visitasFotos.filter(f=>f.visita_id===id).slice(0,10);
- let imagens='',falhas=0;
+ const fotos=visitasFotos.filter(f=>f.visita_id===id).slice(0,12);
+ let imagens='',falhas=0,anexoHtml='';
+ if(v.recomendacao_anexo_caminho){
+  try{
+   const caminho=v.recomendacao_anexo_caminho;
+   if(/\.pdf$/i.test(caminho)){
+    const {data,error}=await sb.storage.from('fotos-visitas').createSignedUrl(caminho,3600);
+    if(error||!data?.signedUrl)throw Error('PDF indisponível');
+    anexoHtml='<tr><th>Anexo técnico</th><td><a href="'+pdfEsc(data.signedUrl)+'" target="_blank" rel="noopener noreferrer">Abrir PDF técnico (link válido por 1 hora)</a></td></tr>';
+   }else{
+    const {data,error}=await sb.storage.from('fotos-visitas').download(caminho);
+    if(error||!data)throw Error('Imagem indisponível');
+    const url=await pdfArquivoParaDataURL(data);
+    anexoHtml='<tr><td colspan="2" style="text-align:center;break-inside:avoid"><strong>Anexo técnico</strong><figure style="margin:8px 0"><img src="'+pdfEsc(url)+'" alt="Imagem da recomendação técnica" style="display:block;max-width:100%;max-height:480px;width:auto;height:auto;object-fit:contain;margin:auto"><figcaption>'+pdfEsc(v.recomendacao_anexo_nome||'')+'</figcaption></figure></td></tr>';
+   }
+  }catch(e){anexoHtml=pdfLinha('Anexo técnico',(v.recomendacao_anexo_nome||'')+' — não foi possível abrir o arquivo.');}
+ }
  for(let i=0;i<fotos.length;i++){
   try{
    const caminho=fotos[i].caminho_arquivo;
@@ -554,7 +574,7 @@ async function exportarPDFVisita(id){
    imagens+='<figure class="foto-pdf"><img class="foto" src="'+url+'" alt="Foto da visita '+(i+1)+'"><figcaption>Foto '+(i+1)+' de '+fotos.length+(fotos[i].descricao?' — '+pdfEsc(fotos[i].descricao):'')+'</figcaption></figure>';
   }catch(e){falhas++;}
  }
- pdfAbrirImpressao(janela,'<p>Emitido em '+pdfEsc(new Date().toLocaleString('pt-BR'))+'</p>'+pdfDetalhesVisita(v)+'<h2>Fotos ('+fotos.length+')</h2>'+(imagens?'<div class="fotos-grid">'+imagens+'</div>':'<p>Sem fotos disponíveis.</p>')+(falhas?'<p>Atenção: '+falhas+' foto(s) não puderam ser incluídas. Confira antes de salvar.</p>':''));
+ pdfAbrirImpressao(janela,'<p>Emitido em '+pdfEsc(new Date().toLocaleString('pt-BR'))+'</p>'+pdfDetalhesVisita(v,anexoHtml)+'<h2>Fotos ('+fotos.length+')</h2>'+(imagens?'<div class="fotos-grid">'+imagens+'</div>':'<p>Sem fotos disponíveis.</p>')+(falhas?'<p>Atenção: '+falhas+' foto(s) não puderam ser incluídas. Confira antes de salvar.</p>':''));
 }
 async function exportarPDFVisitasGerencial(){
  await pdfCarregarNomesVendedores();
@@ -591,7 +611,7 @@ async function editarRelatorioVisita(id){
  const field=(label,value,type)=>{const l=document.createElement('label');l.textContent=label;const el=document.createElement(type==='textarea'?'textarea':'input');if(type!=='textarea')el.type=type;el.value=value||'';l.append(el);form.append(l);return el;};
  const localDate=d=>{if(!d)return '';const t=new Date(d);return new Date(t.getTime()-t.getTimezoneOffset()*60000).toISOString().slice(0,16);};
  const data=field('Data da visita',localDate(v.realizada_em),'datetime-local');data.required=true;
- const assunto=field('Assunto',v.assunto,'text'),obs=field('Observações',v.observacoes,'textarea'),prox=field('Próxima visita',localDate(v.proxima_visita_em).slice(0,10),'date');
+ const assunto=field('Assunto',v.assunto,'text'),obs=field('Observações',v.observacoes,'textarea'),rec=field('Recomendação técnica',v.recomendacao_tecnica,'textarea'),prox=field('Próxima visita',localDate(v.proxima_visita_em).slice(0,10),'date');
  const urls=[];let fechado=false;
  const fecharEditor=()=>{fechado=true;urls.forEach(u=>URL.revokeObjectURL(u));overlay.remove();};
  const edits=fotos.map((f,i)=>{const preview=document.createElement('div');preview.style.cssText='margin:16px 0 6px;padding:8px;border:1px solid #cddbd1;border-radius:8px;text-align:center';preview.textContent='Carregando foto '+(i+1)+'...';form.append(preview);
@@ -602,7 +622,7 @@ async function editarRelatorioVisita(id){
  form.onsubmit=async e=>{e.preventDefault();save.disabled=cancel.disabled=true;try{
  await validarEdicaoVisita(id);
  if(edits.some(x=>x.del.checked)&&!confirm('Remover definitivamente as fotos marcadas?'))return;
- const result=await sb.from('visitas').update({realizada_em:new Date(data.value).toISOString(),assunto:assunto.value.trim()||null,observacoes:obs.value.trim()||null,proxima_visita_em:prox.value?new Date(prox.value+'T12:00:00').toISOString():null}).eq('id',id).select('id').single();if(result.error)throw result.error;
+ const result=await sb.from('visitas').update({realizada_em:new Date(data.value).toISOString(),assunto:assunto.value.trim()||null,observacoes:obs.value.trim()||null,recomendacao_tecnica:rec.value.trim()||null,proxima_visita_em:prox.value?new Date(prox.value+'T12:00:00').toISOString():null}).eq('id',id).select('id').single();if(result.error)throw result.error;
  for(const {f,desc,del} of edits){if(del.checked){const a=await sb.from('visitas_fotos').delete().eq('id',f.id).eq('visita_id',id).select('id').single();if(a.error)throw a.error;const b=await sb.storage.from('fotos-visitas').remove([f.caminho_arquivo]);if(b.error)throw Error('Foto desvinculada, mas arquivo não removido: '+b.error.message);}else if(desc.value!== (f.descricao||'')){const a=await sb.from('visitas_fotos').update({descricao:desc.value}).eq('id',f.id).eq('visita_id',id).select('id').single();if(a.error)throw a.error;}}
  fecharEditor();await loadVisitasSupabase();abrirRelatorioVisita(id);alert('Relatório atualizado. Para adicionar novas fotos, use Anexar foto.');
  }catch(err){alert('Não foi possível concluir todas as alterações. Algumas podem ter sido salvas: '+err.message);fecharEditor();await loadVisitasSupabase();}finally{save.disabled=cancel.disabled=false;}};
@@ -625,7 +645,7 @@ function abrirRelatorioVisita(id){
  overlay.style.cssText='position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:12px';
  const painel=document.createElement('div');painel.style.cssText='background:#fff;color:#20352b;padding:20px;border-radius:12px;max-height:90vh;overflow:auto;width:min(95vw,720px)';
  const titulo=document.createElement('h2');titulo.textContent='Relatório da visita';painel.append(titulo);
- const dados=[['Data',new Date(v.realizada_em).toLocaleString('pt-BR')],['Produtor',visitasClientes.find(c=>c.id===v.cliente_id)?.nome||'—'],['Fazenda',visitasFazendas.find(f=>f.id===v.fazenda_id)?.nome||'—'],['Gerente da fazenda',visitasFazendas.find(f=>f.id===v.fazenda_id)?.gerente||'Não informado'],['Assunto',v.assunto||'—'],['Observações e resultado',v.observacoes||'Não informado'],['Próxima visita',v.proxima_visita_em?new Date(v.proxima_visita_em).toLocaleDateString('pt-BR'):'Não agendada'],['Quantidade de fotos',String(visitasFotos.filter(f=>f.visita_id===id).length)],['Localização GPS',v.latitude!=null&&v.longitude!=null?Number(v.latitude).toFixed(6)+', '+Number(v.longitude).toFixed(6):'GPS não registrado']];
+ const dados=[['Data',new Date(v.realizada_em).toLocaleString('pt-BR')],['Produtor',visitasClientes.find(c=>c.id===v.cliente_id)?.nome||'—'],['Fazenda',visitasFazendas.find(f=>f.id===v.fazenda_id)?.nome||'—'],['Gerente da fazenda',visitasFazendas.find(f=>f.id===v.fazenda_id)?.gerente||'Não informado'],['Assunto',v.assunto||'—'],['Observações e resultado',v.observacoes||'Não informado'],['Recomendação técnica',v.recomendacao_tecnica||'Não informada'],['Anexo técnico',v.recomendacao_anexo_nome||'Nenhum'],['Próxima visita',v.proxima_visita_em?new Date(v.proxima_visita_em).toLocaleDateString('pt-BR'):'Não agendada'],['Quantidade de fotos',String(visitasFotos.filter(f=>f.visita_id===id).length)],['Localização GPS',v.latitude!=null&&v.longitude!=null?Number(v.latitude).toFixed(6)+', '+Number(v.longitude).toFixed(6):'GPS não registrado']];
  for(const [nome,valor] of dados){const p=document.createElement('p');p.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';const strong=document.createElement('strong');strong.textContent=nome+': ';p.append(strong,document.createTextNode(String(valor)));painel.append(p);}
  const fechar=document.createElement('button');fechar.type='button';fechar.textContent='Fechar';fechar.onclick=()=>overlay.remove();
  const fotos=document.createElement('button');fotos.type='button';fotos.textContent='Ver fotos';fotos.onclick=()=>{overlay.remove();abrirFotosVisita(id);};
@@ -1617,7 +1637,7 @@ async function renovarAutorizacaoOffline(){
  await persistOfflineAuthorization(account,p);
 }
 async function resumeOffline(){let a=offlineAccount();if(!a&&window.CultivarOffline){const saved=await CultivarOffline.cached('device','authorization').catch(()=>null);if(saved?.id&&saved.expires>Date.now()){offlineMemory=saved;try{localStorage.setItem(OFFLINE_AUTH,JSON.stringify(saved))}catch{}a=saved;}}if(!a)throw Error('Autorização offline ausente ou expirada. Entre com internet neste mesmo navegador, sem clicar em Sair.');await showAuthenticated(a,true);}
-function atualizarStatusOffline(){const el=document.getElementById('offlineStatus');if(!el)return;const a=offlineAccount();el.textContent=a?'V17 • Autorização local válida até '+new Date(a.expires).toLocaleString('pt-BR'):'V17 • Nenhuma autorização offline válida neste navegador.';}
+function atualizarStatusOffline(){const el=document.getElementById('offlineStatus');if(!el)return;const a=offlineAccount();el.textContent=a?'V18 • Autorização local válida até '+new Date(a.expires).toLocaleString('pt-BR'):'V18 • Nenhuma autorização offline válida neste navegador.';}
 
 async function loginReal(event){
  event.preventDefault();
@@ -1672,7 +1692,7 @@ async function showAuthenticated(account,offline=false){
  document.getElementById('app').classList.remove('hidden');
  document.getElementById('identity').textContent=account.email;
  tab='dashboard';render();carregarPainelReal();carregarShareReal();if(navigator.onLine)sincronizarPendencias(true);
- document.getElementById('identity').textContent=account.email+' • '+(user==='gestor'?'Gestor':'Vendedor')+' • V17 • '+(offline?'Offline':offlineAccount()?'Offline autorizado até '+new Date(offlineAccount().expires).toLocaleString('pt-BR'):'Offline não autorizado');
+ document.getElementById('identity').textContent=account.email+' • '+(user==='gestor'?'Gestor':'Vendedor')+' • V18 • '+(offline?'Offline':offlineAccount()?'Offline autorizado até '+new Date(offlineAccount().expires).toLocaleString('pt-BR'):'Offline não autorizado');
 }
 const offlineButton=document.createElement('button');offlineButton.type='button';offlineButton.textContent='Continuar offline neste aparelho';offlineButton.style.cssText='width:100%;margin-top:8px';offlineButton.onclick=async()=>{try{await resumeOffline()}catch(e){authMessage.textContent=e.message}};document.getElementById('loginButton').after(offlineButton);const offlineStatus=document.createElement('p');offlineStatus.id='offlineStatus';offlineStatus.className='muted';offlineButton.after(offlineStatus);atualizarStatusOffline();
 const resetButton=document.createElement('button');
