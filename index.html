@@ -447,7 +447,21 @@ function pdfJanela(){
      const tabela=elemento.querySelector('table');
      if(tabela)for(const tr of tabela.querySelectorAll('tr')){
       const th=tr.querySelector('th'),td=tr.querySelector('td');
-      if(th&&td)linhaDado(th.textContent,td.textContent);
+      const tecnica=tr.querySelector('img[data-foto-tecnica]');
+      if(tecnica){
+       if(!tecnica.complete||!tecnica.naturalWidth)throw Error('A foto técnica não carregou. Abra novamente o relatório.');
+       const ratio=Math.min((usableW-10)/tecnica.naturalWidth,125/tecnica.naturalHeight);
+       const w=tecnica.naturalWidth*ratio,h=tecnica.naturalHeight*ratio;
+       if(y+h+18>274){novaPagina();y=74;}
+       pdf.setFont('helvetica','bold');pdf.setFontSize(10);pdf.setTextColor(24,82,53);
+       pdf.text('Foto da recomendação técnica',margin+4,y+5);
+       const cv=janela.document.createElement('canvas');
+       const escala=Math.min(1,1800/Math.max(tecnica.naturalWidth,tecnica.naturalHeight));
+       cv.width=Math.max(1,Math.round(tecnica.naturalWidth*escala));cv.height=Math.max(1,Math.round(tecnica.naturalHeight*escala));
+       const ctx=cv.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,cv.width,cv.height);ctx.drawImage(tecnica,0,0,cv.width,cv.height);
+       pdf.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',(pageW-w)/2,y+9,w,h,undefined,'FAST');
+       y+=h+16;
+      }else if(th&&td)linhaDado(th.textContent,td.textContent);
      }
      y+=3;
      if(y+12>274){novaPagina();y=74;}
@@ -560,7 +574,7 @@ async function exportarPDFVisita(id){
     const {data,error}=await sb.storage.from('fotos-visitas').download(caminho);
     if(error||!data)throw Error('Imagem indisponível');
     const url=await pdfArquivoParaDataURL(data);
-    anexoHtml='<tr><td colspan="2" style="text-align:center;break-inside:avoid"><strong>Anexo técnico</strong><figure style="margin:8px 0"><img src="'+pdfEsc(url)+'" alt="Imagem da recomendação técnica" style="display:block;max-width:100%;max-height:480px;width:auto;height:auto;object-fit:contain;margin:auto"><figcaption>'+pdfEsc(v.recomendacao_anexo_nome||'')+'</figcaption></figure></td></tr>';
+    anexoHtml='<tr><td colspan="2" style="text-align:center;break-inside:avoid"><strong>Anexo técnico</strong><figure style="margin:8px 0"><img src="'+pdfEsc(url)+'" data-foto-tecnica="1" alt="Imagem da recomendação técnica" style="display:block;max-width:100%;max-height:480px;width:auto;height:auto;object-fit:contain;margin:auto"><figcaption>'+pdfEsc(v.recomendacao_anexo_nome||'')+'</figcaption></figure></td></tr>';
    }
   }catch(e){anexoHtml=pdfLinha('Anexo técnico',(v.recomendacao_anexo_nome||'')+' — não foi possível abrir o arquivo.');}
  }
