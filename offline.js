@@ -50,7 +50,7 @@
       const {data:existing,error:lookupError}=await sb.from('visitas_fotos').select('id').eq('caminho_arquivo',path).maybeSingle();
       if(lookupError)throw lookupError;
       if(!existing){
-       if(count>=10)throw Error('Limite de 10 fotos atingido; foto preservada na fila.');
+       if(count>=12)throw Error('Limite de 12 fotos atingido; foto preservada na fila.');
        const {error:uploadError}=await sb.storage.from('fotos-visitas').upload(path,bytes,{contentType:mime,upsert:false});
        if(uploadError&&!/already exists|duplicate/i.test(uploadError.message||''))throw Error('Storage: '+(uploadError.message||String(uploadError))+' ('+bytes.byteLength+' bytes; status '+(uploadError.statusCode||uploadError.status||'não informado')+'). Registro preservado.');
        const {error:insertError}=await sb.from('visitas_fotos').insert({visita_id,vendedor_id,caminho_arquivo:path,descricao:String(descricao||'').slice(0,500)});
