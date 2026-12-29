@@ -59,8 +59,8 @@
      }else if(item.type==='visita'){
       const {data:existing,error:lookupError}=await sb.from('visitas').select('id').eq('id',item.id).maybeSingle();
       if(lookupError)throw lookupError;
-      if(!existing){const {descricoes_fotos,...dadosVisita}=item.payload;const {error}=await sb.from('visitas').insert({...dadosVisita,id:item.id});if(error)throw Error('Gravação da visita: '+(error.message||String(error)))}
-      for(let n=0;n<item.files.length;n++){
+      if(!existing){const {descricoes_fotos,anexo_tecnico,...dadosVisita}=item.payload;const {error}=await sb.from('visitas').insert({...dadosVisita,id:item.id});if(error)throw Error('Gravação da visita: '+(error.message||String(error)))}
+      for(let n=0;n<item.files.length-(item.payload.anexo_tecnico?1:0);n++){
        const file=item.files[n];
        const filename=typeof file?.name==='string'?file.name:'foto.jpg';
        const ext=(filename.split('.').pop()||'jpg').replace(/[^a-z0-9]/gi,'').slice(0,8)||'jpg';
@@ -85,6 +85,16 @@
         const {error:insertErr}=await sb.from('visitas_fotos').insert({visita_id:item.id,vendedor_id:item.payload.vendedor_id,caminho_arquivo:path,descricao:String(item.payload.descricoes_fotos?.[n]||'').slice(0,500)});
         if(insertErr)throw Error('Cadastro da foto '+(n+1)+' no Supabase: '+(insertErr.message||String(insertErr)));
        }
+      }
+      if(item.payload.anexo_tecnico){
+       const f=item.files[item.files.length-1],mime=f.type;
+       const ext={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[mime];
+       if(!ext||!f.bytes?.byteLength||f.bytes.byteLength>10485760)throw Error('Anexo técnico inválido; registro preservado.');
+       const path=item.payload.vendedor_id+'/'+item.id+'/recomendacao.'+ext;
+       const {error:up}=await sb.storage.from('fotos-visitas').upload(path,f.bytes,{contentType:mime,upsert:false});
+       if(up&&!/already exists|duplicate/i.test(up.message||''))throw up;
+       const {error:meta}=await sb.from('visitas').update({recomendacao_anexo_caminho:path,recomendacao_anexo_nome:f.name}).eq('id',item.id).select('id').single();
+       if(meta)throw meta;
       }
      }else throw Error('Tipo de registro desconhecido.');
      await remove(item.id);sent++;
