@@ -611,8 +611,19 @@ async function editarRelatorioVisita(id){
  const field=(label,value,type)=>{const l=document.createElement('label');l.textContent=label;const el=document.createElement(type==='textarea'?'textarea':'input');if(type!=='textarea')el.type=type;el.value=value||'';l.append(el);form.append(l);return el;};
  const localDate=d=>{if(!d)return '';const t=new Date(d);return new Date(t.getTime()-t.getTimezoneOffset()*60000).toISOString().slice(0,16);};
  const data=field('Data da visita',localDate(v.realizada_em),'datetime-local');data.required=true;
- const assunto=field('Assunto',v.assunto,'text'),obs=field('Observações',v.observacoes,'textarea'),rec=field('Recomendação técnica',v.recomendacao_tecnica,'textarea'),prox=field('Próxima visita',localDate(v.proxima_visita_em).slice(0,10),'date');
+ const assunto=field('Assunto',v.assunto,'text'),obs=field('Observações',v.observacoes,'textarea'),rec=field('Recomendação técnica',v.recomendacao_tecnica,'textarea');
  const urls=[];let fechado=false;
+ const tecnicoPreview=document.createElement('div');tecnicoPreview.textContent=v.recomendacao_anexo_nome||'Nenhuma foto técnica';form.append(tecnicoPreview);
+ const tecnicoInput=document.createElement('input');tecnicoInput.type='file';tecnicoInput.accept='image/jpeg,image/png,image/webp';
+ const tecnicoLabel=document.createElement('label');tecnicoLabel.textContent='Anexar ou substituir foto técnica (até 10 MB)';tecnicoLabel.append(tecnicoInput);form.append(tecnicoLabel);
+ const tecnicoRemover=document.createElement('input');tecnicoRemover.type='checkbox';tecnicoRemover.style.width='auto';
+ const removerLabel=document.createElement('label');removerLabel.append(tecnicoRemover,document.createTextNode(' Remover foto técnica atual'));if(v.recomendacao_anexo_caminho)form.append(removerLabel);
+ let tecnicoEscolhido=false;
+ const mostrarTecnico=blob=>{if(fechado)return;const url=URL.createObjectURL(blob);urls.push(url);const img=document.createElement('img');img.src=url;img.alt='Foto técnica';img.style.cssText='display:block;max-width:100%;max-height:300px;object-fit:contain;margin:auto';tecnicoPreview.replaceChildren(img);};
+ if(v.recomendacao_anexo_caminho)sb.storage.from('fotos-visitas').download(v.recomendacao_anexo_caminho).then(({data,error})=>{if(!tecnicoEscolhido&&!fechado&&data&&!error)mostrarTecnico(data);}).catch(()=>{});
+ tecnicoInput.onchange=()=>{const f=tecnicoInput.files[0];if(!f)return;if(!['image/jpeg','image/png','image/webp'].includes(f.type)||!f.size||f.size>10485760){alert('Selecione JPEG, PNG ou WebP de até 10 MB.');tecnicoInput.value='';return;}tecnicoEscolhido=true;tecnicoRemover.checked=false;mostrarTecnico(f);};
+ tecnicoRemover.onchange=()=>{if(tecnicoRemover.checked){tecnicoInput.value='';tecnicoEscolhido=true;tecnicoPreview.textContent='Foto marcada para remoção';}};
+ const prox=field('Próxima visita',localDate(v.proxima_visita_em).slice(0,10),'date');
  const fecharEditor=()=>{fechado=true;urls.forEach(u=>URL.revokeObjectURL(u));overlay.remove();};
  const edits=fotos.map((f,i)=>{const preview=document.createElement('div');preview.style.cssText='margin:16px 0 6px;padding:8px;border:1px solid #cddbd1;border-radius:8px;text-align:center';preview.textContent='Carregando foto '+(i+1)+'...';form.append(preview);
  sb.storage.from('fotos-visitas').download(f.caminho_arquivo).then(({data,error})=>{if(fechado)return;if(error||!data){preview.textContent='Foto '+(i+1)+' indisponível';return;}const url=URL.createObjectURL(data);urls.push(url);const img=document.createElement('img');img.alt='Foto '+(i+1);img.style.cssText='display:block;max-width:100%;max-height:240px;object-fit:contain;margin:auto';img.src=url;preview.replaceChildren(img);}).catch(()=>{if(!fechado)preview.textContent='Não foi possível carregar a foto';});
@@ -622,7 +633,12 @@ async function editarRelatorioVisita(id){
  form.onsubmit=async e=>{e.preventDefault();save.disabled=cancel.disabled=true;try{
  await validarEdicaoVisita(id);
  if(edits.some(x=>x.del.checked)&&!confirm('Remover definitivamente as fotos marcadas?'))return;
- const result=await sb.from('visitas').update({realizada_em:new Date(data.value).toISOString(),assunto:assunto.value.trim()||null,observacoes:obs.value.trim()||null,recomendacao_tecnica:rec.value.trim()||null,proxima_visita_em:prox.value?new Date(prox.value+'T12:00:00').toISOString():null}).eq('id',id).select('id').single();if(result.error)throw result.error;
+ const patch={realizada_em:new Date(data.value).toISOString(),assunto:assunto.value.trim()||null,observacoes:obs.value.trim()||null,recomendacao_tecnica:rec.value.trim()||null,proxima_visita_em:prox.value?new Date(prox.value+'T12:00:00').toISOString():null};
+ const f=tecnicoInput.files[0];let novoPath=null;
+ if(f){const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[f.type];if(!ext||!f.size||f.size>10485760)throw Error('Foto técnica inválida.');novoPath=v.vendedor_id+'/'+id+'/recomendacao-'+crypto.randomUUID()+'.'+ext;const {error}=await sb.storage.from('fotos-visitas').upload(novoPath,await f.arrayBuffer(),{contentType:f.type,upsert:false});if(error)throw error;patch.recomendacao_anexo_caminho=novoPath;patch.recomendacao_anexo_nome=f.name;}
+ else if(tecnicoRemover.checked){if(!confirm('Remover a foto técnica?'))return;patch.recomendacao_anexo_caminho=null;patch.recomendacao_anexo_nome=null;}
+ const result=await sb.from('visitas').update(patch).eq('id',id).select('id').single();if(result.error)throw result.error;
+ if((novoPath||tecnicoRemover.checked)&&v.recomendacao_anexo_caminho){const {error}=await sb.storage.from('fotos-visitas').remove([v.recomendacao_anexo_caminho]);if(error)alert('Relatório atualizado, mas a limpeza da foto antiga falhou: '+error.message);}
  for(const {f,desc,del} of edits){if(del.checked){const a=await sb.from('visitas_fotos').delete().eq('id',f.id).eq('visita_id',id).select('id').single();if(a.error)throw a.error;const b=await sb.storage.from('fotos-visitas').remove([f.caminho_arquivo]);if(b.error)throw Error('Foto desvinculada, mas arquivo não removido: '+b.error.message);}else if(desc.value!== (f.descricao||'')){const a=await sb.from('visitas_fotos').update({descricao:desc.value}).eq('id',f.id).eq('visita_id',id).select('id').single();if(a.error)throw a.error;}}
  fecharEditor();await loadVisitasSupabase();abrirRelatorioVisita(id);alert('Relatório atualizado. Para adicionar novas fotos, use Anexar foto.');
  }catch(err){alert('Não foi possível concluir todas as alterações. Algumas podem ter sido salvas: '+err.message);fecharEditor();await loadVisitasSupabase();}finally{save.disabled=cancel.disabled=false;}};
