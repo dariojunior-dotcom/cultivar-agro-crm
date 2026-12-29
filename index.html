@@ -175,7 +175,7 @@ async function descartarRascunhoVisita(form){if(!confirm('Descartar todas as inf
 async function concluirRascunhoVisita(form){form.reset();fotosRascunhoVisita.delete(form);atualizarFotosRascunho(form);try{await gravarRascunho(form.dataset.rascunhoUid,null,form);}catch(e){alert('Visita registrada, mas não foi possível limpar o rascunho local. Não envie novamente.');}}
 
 function atualizarAnexoTecnico(form){const el=form.querySelector('[data-anexo-tecnico]');if(el)el.textContent=anexoTecnicoRascunho.get(form)?.name||'Nenhum anexo';}
-function selecionarAnexoTecnico(input){const f=input.files[0],form=input.form;input.value='';if(!f)return;if(!['application/pdf','image/jpeg','image/png','image/webp'].includes(f.type)||!f.size||f.size>10485760){alert('Selecione PDF, JPEG, PNG ou WebP de até 10 MB.');return;}anexoTecnicoRascunho.set(form,f);atualizarAnexoTecnico(form);salvarRascunhoVisita(form);}
+function selecionarAnexoTecnico(input){const f=input.files[0],form=input.form;input.value='';if(!f)return;if(!['image/jpeg','image/png','image/webp'].includes(f.type)||!f.size||f.size>10485760){alert('Selecione JPEG, PNG ou WebP de até 10 MB.');return;}anexoTecnicoRascunho.set(form,f);atualizarAnexoTecnico(form);salvarRascunhoVisita(form);}
 function removerAnexoTecnico(form){anexoTecnicoRascunho.delete(form);atualizarAnexoTecnico(form);salvarRascunhoVisita(form);}
 function adicionarFotosRascunho(input){
  const form=input.form;if(!form)return;
@@ -223,7 +223,7 @@ function visitasPage(){
  '<div class="field"><label>Data da visita</label><input type="datetime-local" name="realizada_em" required></div>'+
  '<div class="field"><label>Assunto</label><input name="assunto"></div>'+
  '<div class="field wide"><label>Observações e resultado</label><textarea name="observacoes"></textarea></div>'+ 
- '<div class="field wide"><label>Recomendação técnica</label><textarea name="recomendacao_tecnica"></textarea><label>Anexo técnico (1 imagem ou PDF, até 10 MB)</label><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onchange="selecionarAnexoTecnico(this)"><p data-anexo-tecnico>Nenhum anexo</p><button type="button" class="alt" onclick="removerAnexoTecnico(this.form)">Remover anexo</button></div>'+
+ '<div class="field wide"><label>Recomendação técnica</label><textarea name="recomendacao_tecnica"></textarea><label>Anexo técnico (1 foto, até 10 MB)</label><input type="file" accept="image/jpeg,image/png,image/webp" onchange="selecionarAnexoTecnico(this)"><p data-anexo-tecnico>Nenhum anexo</p><button type="button" class="alt" onclick="removerAnexoTecnico(this.form)">Remover anexo</button></div>'+
  '<div class="field"><label>Próxima visita / lembrete (opcional)</label><input type="date" name="proxima_visita_em"></div>'+
  '<div class="field wide"><label>Fotos (até 12, máximo de 10 MB cada)</label><input type="file" name="fotos" accept="image/*" multiple onchange="adicionarFotosRascunho(this)"><p data-fotos-rascunho>0 foto(s) selecionada(s) para esta visita.</p><button type="button" class="alt" data-remover-fotos hidden onclick="limparFotosRascunho(this.form)">Limpar fotos</button></div>'+
  '<div class="field wide"><label>GPS (somente com permissão)</label><div class="geo"><button type="button" onclick="captureGPS(this)">📍 Capturar localização</button><span id="gpsStatus" class="muted">Nenhuma localização registrada</span></div><input type="hidden" name="lat"><input type="hidden" name="lng"></div>'+
