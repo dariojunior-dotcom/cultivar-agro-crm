@@ -33,23 +33,26 @@
       const {data:visit,error:visitError}=await sb.from('visitas').select('id,vendedor_id').eq('id',visita_id).single();
       if(visitError||!visit||visit.vendedor_id!==vendedor_id)throw Error('Visita indisponível ou sem autorização.');
       const stored=item.files[0];
-      let file;
-      if(stored instanceof Blob)file=stored;
-      else if(stored?.bytes instanceof ArrayBuffer||stored?.bytes instanceof Uint8Array)file=new Blob([stored.bytes],{type:stored.type||'image/jpeg'});
-      else if(stored instanceof ArrayBuffer||stored instanceof Uint8Array)file=new Blob([stored],{type:'image/jpeg'});
-      else throw Error('Foto pendente sem conteúdo binário recuperável. Não apague os dados do Safari.');
-      if(!file.size||file.size>10*1024*1024||!file.type.startsWith('image/'))throw Error('Imagem pendente inválida.');
+      let bytes;
+      const mime=stored?.type||'image/jpeg';
+      if(stored instanceof Blob)bytes=await stored.arrayBuffer();
+      else if(stored?.bytes instanceof ArrayBuffer)bytes=stored.bytes;
+      else if(ArrayBuffer.isView(stored?.bytes))bytes=new Uint8Array(stored.bytes.buffer,stored.bytes.byteOffset,stored.bytes.byteLength).slice().buffer;
+      else if(stored instanceof ArrayBuffer)bytes=stored;
+      else if(ArrayBuffer.isView(stored))bytes=new Uint8Array(stored.buffer,stored.byteOffset,stored.byteLength).slice().buffer;
+      else throw Error('Foto pendente sem conteúdo binário recuperável. Registro preservado.');
+      if(!bytes.byteLength||bytes.byteLength>10*1024*1024||!mime.startsWith('image/'))throw Error('Imagem pendente inválida: '+bytes.byteLength+' bytes. Registro preservado.');
       const {count,error:countError}=await sb.from('visitas_fotos').select('id',{count:'exact',head:true}).eq('visita_id',visita_id);
       if(countError)throw countError;
-      const filename=stored?.name||file.name||'foto.jpg';
+      const filename=stored?.name||'foto.jpg';
       const ext=(filename.split('.').pop()||'jpg').replace(/[^a-z0-9]/gi,'').slice(0,8)||'jpg';
       const path=vendedor_id+'/'+visita_id+'/'+item.id+'.'+ext;
       const {data:existing,error:lookupError}=await sb.from('visitas_fotos').select('id').eq('caminho_arquivo',path).maybeSingle();
       if(lookupError)throw lookupError;
       if(!existing){
        if(count>=10)throw Error('Limite de 10 fotos atingido; foto preservada na fila.');
-       const {error:uploadError}=await sb.storage.from('fotos-visitas').upload(path,file,{contentType:file.type,upsert:false});
-       if(uploadError&&!/already exists|duplicate/i.test(uploadError.message||''))throw uploadError;
+       const {error:uploadError}=await sb.storage.from('fotos-visitas').upload(path,bytes,{contentType:mime,upsert:false});
+       if(uploadError&&!/already exists|duplicate/i.test(uploadError.message||''))throw Error('Storage: '+(uploadError.message||String(uploadError))+' ('+bytes.byteLength+' bytes; status '+(uploadError.statusCode||uploadError.status||'não informado')+'). Registro preservado.');
        const {error:insertError}=await sb.from('visitas_fotos').insert({visita_id,vendedor_id,caminho_arquivo:path,descricao:String(descricao||'').slice(0,500)});
        if(insertError)throw insertError;
       }
