@@ -537,8 +537,8 @@ function pdfNomeVendedor(v){
  const lista=Array.isArray(oportunidadesEquipe)?oportunidadesEquipe:[];
  return pdfVendedoresNomes[id]||lista.find(p=>p.id===id)?.nome||(perfilAtual?.id===id?perfilAtual.nome:null)||'Vendedor não identificado';
 }
-function pdfDetalhesVisita(v){
- return '<table>'+pdfLinha('Data',new Date(v.realizada_em).toLocaleString('pt-BR'))+pdfLinha('Cliente / produtor',visitasClientes.find(c=>c.id===v.cliente_id)?.nome)+pdfLinha('Fazenda',visitasFazendas.find(f=>f.id===v.fazenda_id)?.nome)+pdfLinha('Gerente da fazenda',visitasFazendas.find(f=>f.id===v.fazenda_id)?.gerente||'Não informado')+pdfLinha('Vendedor',pdfNomeVendedor(v))+pdfLinha('Assunto',v.assunto)+pdfLinha('Observações e resultado',v.observacoes)+pdfLinha('Recomendação técnica',v.recomendacao_tecnica)+pdfLinha('Anexo técnico',v.recomendacao_anexo_nome)+pdfLinha('Próximo contato',v.proxima_visita_em?String(v.proxima_visita_em).slice(0,10).split('-').reverse().join('/'):'Não agendado')+pdfLinha('Localização GPS',v.latitude!=null&&v.longitude!=null?Number(v.latitude).toFixed(6)+', '+Number(v.longitude).toFixed(6):'GPS não registrado')+(v.latitude!=null&&v.longitude!=null?'<tr><th>Mapa</th><td><a href="https://www.google.com/maps?q='+encodeURIComponent(v.latitude+','+v.longitude)+'" target="_blank" rel="noopener noreferrer">Abrir localização no Google Maps</a></td></tr>':'')+'</table>';
+function pdfDetalhesVisita(v,anexoHtml=''){
+ return '<table>'+pdfLinha('Data',new Date(v.realizada_em).toLocaleString('pt-BR'))+pdfLinha('Cliente / produtor',visitasClientes.find(c=>c.id===v.cliente_id)?.nome)+pdfLinha('Fazenda',visitasFazendas.find(f=>f.id===v.fazenda_id)?.nome)+pdfLinha('Gerente da fazenda',visitasFazendas.find(f=>f.id===v.fazenda_id)?.gerente||'Não informado')+pdfLinha('Vendedor',pdfNomeVendedor(v))+pdfLinha('Assunto',v.assunto)+pdfLinha('Observações e resultado',v.observacoes)+pdfLinha('Recomendação técnica',v.recomendacao_tecnica)+(anexoHtml||pdfLinha('Anexo técnico',v.recomendacao_anexo_nome))+pdfLinha('Próximo contato',v.proxima_visita_em?String(v.proxima_visita_em).slice(0,10).split('-').reverse().join('/'):'Não agendado')+pdfLinha('Localização GPS',v.latitude!=null&&v.longitude!=null?Number(v.latitude).toFixed(6)+', '+Number(v.longitude).toFixed(6):'GPS não registrado')+(v.latitude!=null&&v.longitude!=null?'<tr><th>Mapa</th><td><a href="https://www.google.com/maps?q='+encodeURIComponent(v.latitude+','+v.longitude)+'" target="_blank" rel="noopener noreferrer">Abrir localização no Google Maps</a></td></tr>':'')+'</table>';
 }
 function pdfArquivoParaDataURL(arquivo){
  return new Promise((resolve,reject)=>{const leitor=new FileReader();leitor.onload=()=>resolve(leitor.result);leitor.onerror=()=>reject(Error('Não foi possível ler a foto.'));leitor.readAsDataURL(arquivo);});
@@ -548,7 +548,22 @@ async function exportarPDFVisita(id){
  const janela=pdfJanela();if(!janela)return;
  await pdfCarregarNomesVendedores();
  const fotos=visitasFotos.filter(f=>f.visita_id===id).slice(0,12);
- let imagens='',falhas=0;
+ let imagens='',falhas=0,anexoHtml='';
+ if(v.recomendacao_anexo_caminho){
+  try{
+   const caminho=v.recomendacao_anexo_caminho;
+   if(/\.pdf$/i.test(caminho)){
+    const {data,error}=await sb.storage.from('fotos-visitas').createSignedUrl(caminho,3600);
+    if(error||!data?.signedUrl)throw Error('PDF indisponível');
+    anexoHtml='<tr><th>Anexo técnico</th><td><a href="'+pdfEsc(data.signedUrl)+'" target="_blank" rel="noopener noreferrer">Abrir PDF técnico (link válido por 1 hora)</a></td></tr>';
+   }else{
+    const {data,error}=await sb.storage.from('fotos-visitas').download(caminho);
+    if(error||!data)throw Error('Imagem indisponível');
+    const url=await pdfArquivoParaDataURL(data);
+    anexoHtml='<tr><td colspan="2" style="text-align:center;break-inside:avoid"><strong>Anexo técnico</strong><figure style="margin:8px 0"><img src="'+pdfEsc(url)+'" alt="Imagem da recomendação técnica" style="display:block;max-width:100%;max-height:480px;width:auto;height:auto;object-fit:contain;margin:auto"><figcaption>'+pdfEsc(v.recomendacao_anexo_nome||'')+'</figcaption></figure></td></tr>';
+   }
+  }catch(e){anexoHtml=pdfLinha('Anexo técnico',(v.recomendacao_anexo_nome||'')+' — não foi possível abrir o arquivo.');}
+ }
  for(let i=0;i<fotos.length;i++){
   try{
    const caminho=fotos[i].caminho_arquivo;
@@ -559,7 +574,7 @@ async function exportarPDFVisita(id){
    imagens+='<figure class="foto-pdf"><img class="foto" src="'+url+'" alt="Foto da visita '+(i+1)+'"><figcaption>Foto '+(i+1)+' de '+fotos.length+(fotos[i].descricao?' — '+pdfEsc(fotos[i].descricao):'')+'</figcaption></figure>';
   }catch(e){falhas++;}
  }
- pdfAbrirImpressao(janela,'<p>Emitido em '+pdfEsc(new Date().toLocaleString('pt-BR'))+'</p>'+pdfDetalhesVisita(v)+'<h2>Fotos ('+fotos.length+')</h2>'+(imagens?'<div class="fotos-grid">'+imagens+'</div>':'<p>Sem fotos disponíveis.</p>')+(falhas?'<p>Atenção: '+falhas+' foto(s) não puderam ser incluídas. Confira antes de salvar.</p>':''));
+ pdfAbrirImpressao(janela,'<p>Emitido em '+pdfEsc(new Date().toLocaleString('pt-BR'))+'</p>'+pdfDetalhesVisita(v,anexoHtml)+'<h2>Fotos ('+fotos.length+')</h2>'+(imagens?'<div class="fotos-grid">'+imagens+'</div>':'<p>Sem fotos disponíveis.</p>')+(falhas?'<p>Atenção: '+falhas+' foto(s) não puderam ser incluídas. Confira antes de salvar.</p>':''));
 }
 async function exportarPDFVisitasGerencial(){
  await pdfCarregarNomesVendedores();
